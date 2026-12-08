@@ -14,8 +14,12 @@ namespace SaveGuard.App.ViewModels;
 /// </summary>
 public sealed partial class GameEditorViewModel : ObservableObject
 {
+    // Порог, после которого предупреждаем о большом объёме бэкапа (200 МБ).
+    private const long LargeBackupThresholdBytes = 200L * 1024 * 1024;
+
     private readonly ISteamLibraryScanner _steamScanner;
     private readonly IExecutableFinder _executableFinder;
+    private readonly IBackupService _backupService;
     private readonly IDialogService _dialogs;
     private readonly ILogger<GameEditorViewModel> _logger;
 
@@ -34,7 +38,13 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private string _saveFolder = string.Empty;
 
     [ObservableProperty]
+    private SaveSelectionMode _selectionMode = SaveSelectionMode.LatestFile;
+
+    [ObservableProperty]
     private string _fileFilter = string.Empty;
+
+    [ObservableProperty]
+    private string? _selectedSingleFile;
 
     [ObservableProperty]
     private int _backupIntervalMinutes = 10;
@@ -54,11 +64,23 @@ public sealed partial class GameEditorViewModel : ObservableObject
     [ObservableProperty]
     private string? _selectedExecutable;
 
+    [ObservableProperty]
+    private string _previewSummary = "Папка сохранений не выбрана";
+
+    [ObservableProperty]
+    private long _previewTotalSize;
+
+    [ObservableProperty]
+    private bool _isPreviewLarge;
+
     /// <summary>Игры, найденные в библиотеке Steam.</summary>
     public ObservableCollection<SteamGame> SteamGames { get; } = new();
 
     /// <summary>Кандидаты исполняемых файлов в выбранной папке игры.</summary>
     public ObservableCollection<string> ExecutableCandidates { get; } = new();
+
+    /// <summary>Файлы, которые попадут в следующий бэкап (предпросмотр).</summary>
+    public ObservableCollection<SaveFileInfo> PreviewFiles { get; } = new();
 
     /// <summary>Результат диалога: сохранил ли пользователь изменения.</summary>
     public bool? DialogResult { get; private set; }
@@ -70,12 +92,14 @@ public sealed partial class GameEditorViewModel : ObservableObject
         GameProfile game,
         ISteamLibraryScanner steamScanner,
         IExecutableFinder executableFinder,
+        IBackupService backupService,
         IDialogService dialogs,
         ILogger<GameEditorViewModel> logger)
     {
         _original = game;
         _steamScanner = steamScanner;
         _executableFinder = executableFinder;
+        _backupService = backupService;
         _dialogs = dialogs;
         _logger = logger;
 
@@ -84,7 +108,9 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _gameFolder = game.GameFolder;
         _executablePath = game.ExecutablePath;
         _saveFolder = game.SaveFolder;
+        _selectionMode = game.SelectionMode;
         _fileFilter = game.FileFilter ?? string.Empty;
+        _selectedSingleFile = game.SingleFilePath;
         _backupIntervalMinutes = (int)Math.Max(1, game.BackupInterval.TotalMinutes);
         _maxBackups = game.MaxBackups;
         _maxAgeDays = game.MaxAgeDays;
@@ -94,11 +120,19 @@ public sealed partial class GameEditorViewModel : ObservableObject
         {
             RefreshExecutableCandidates();
         }
+
+        RefreshPreview();
     }
 
     /// <summary>Заголовок окна (добавление или редактирование).</summary>
     public string WindowTitle =>
         string.IsNullOrEmpty(_original.Name) ? "Добавить игру" : "Настройки игры";
+
+    /// <summary>Показывать ли поле маски (режим «по маске»).</summary>
+    public bool IsFilterMode => SelectionMode == SaveSelectionMode.Filter;
+
+    /// <summary>Показывать ли поле одного файла (режим «один файл»).</summary>
+    public bool IsSingleFileMode => SelectionMode == SaveSelectionMode.SingleFile;
 
     [RelayCommand]
     private void ScanSteam()
@@ -163,6 +197,40 @@ public sealed partial class GameEditorViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Выбирает конкретный файл сохранения (режим «один файл»).
+    /// </summary>
+    [RelayCommand]
+    private void PickSaveFile()
+    {
+        var file = _dialogs.PickFile(
+            "Выберите файл сохранения",
+            "Все файлы (*.*)|*.*",
+            SaveFolder);
+
+        if (file is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(SaveFolder) &&
+            file.StartsWith(SaveFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedSingleFile = Path.GetRelativePath(SaveFolder, file);
+        }
+        else
+        {
+            SaveFolder = Path.GetDirectoryName(file) ?? SaveFolder;
+            SelectedSingleFile = Path.GetFileName(file);
+        }
+
+        SelectionMode = SaveSelectionMode.SingleFile;
+        RefreshPreview();
+    }
+
+    [RelayCommand]
+    private void RefreshPreview() => UpdatePreview();
+
     [RelayCommand]
     private void Save()
     {
@@ -184,12 +252,43 @@ public sealed partial class GameEditorViewModel : ObservableObject
             return;
         }
 
+        if (SelectionMode == SaveSelectionMode.Filter && string.IsNullOrWhiteSpace(FileFilter))
+        {
+            _dialogs.ShowError("Укажите маску файлов (например, *.sav) или выберите другой режим.");
+            return;
+        }
+
+        if (SelectionMode == SaveSelectionMode.SingleFile && string.IsNullOrWhiteSpace(SelectedSingleFile))
+        {
+            _dialogs.ShowError("Выберите файл сохранения.");
+            return;
+        }
+
+        if (PreviewFiles.Count == 0)
+        {
+            _dialogs.ShowError(
+                "По заданным условиям не найдено ни одного файла сохранений.\n" +
+                "Проверьте папку и режим выбора.");
+            return;
+        }
+
+        if (IsPreviewLarge && !_dialogs.Confirm(
+                $"Бэкап будет большим: {MainViewModel.FormatSize(PreviewTotalSize)} " +
+                $"({PreviewFiles.Count} файлов).\n" +
+                "Для игр с историей сохранений (например, Factorio) лучше выбрать " +
+                "«только последний файл» или «по маске».\n\nПродолжить?"))
+        {
+            return;
+        }
+
         // Переносим значения обратно в профиль.
         _original.Name = Name.Trim();
         _original.GameFolder = GameFolder.Trim();
         _original.ExecutablePath = ExecutablePath.Trim();
         _original.SaveFolder = SaveFolder.Trim();
+        _original.SelectionMode = SelectionMode;
         _original.FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim();
+        _original.SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile;
         _original.BackupInterval = TimeSpan.FromMinutes(Math.Max(1, BackupIntervalMinutes));
         _original.MaxBackups = Math.Max(0, MaxBackups);
         _original.MaxAgeDays = Math.Max(0, MaxAgeDays);
@@ -215,6 +314,54 @@ public sealed partial class GameEditorViewModel : ObservableObject
     }
 
     partial void OnGameFolderChanged(string value) => RefreshExecutableCandidates();
+
+    partial void OnSaveFolderChanged(string value) => RefreshPreview();
+
+    partial void OnSelectionModeChanged(SaveSelectionMode value)
+    {
+        OnPropertyChanged(nameof(IsFilterMode));
+        OnPropertyChanged(nameof(IsSingleFileMode));
+        RefreshPreview();
+    }
+
+    partial void OnFileFilterChanged(string value) => RefreshPreview();
+
+    partial void OnSelectedSingleFileChanged(string? value) => RefreshPreview();
+
+    private void UpdatePreview()
+    {
+        PreviewFiles.Clear();
+
+        if (string.IsNullOrWhiteSpace(SaveFolder) || !Directory.Exists(SaveFolder))
+        {
+            PreviewSummary = "Папка сохранений не выбрана или не существует";
+            PreviewTotalSize = 0;
+            IsPreviewLarge = false;
+            return;
+        }
+
+        // Собираем временный профиль из текущих значений для предпросмотра.
+        var probe = new GameProfile
+        {
+            SaveFolder = SaveFolder,
+            SelectionMode = SelectionMode,
+            FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim(),
+            SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile,
+        };
+
+        var files = _backupService.GetBackupFilePreview(probe);
+        foreach (var file in files)
+        {
+            PreviewFiles.Add(file);
+        }
+
+        PreviewTotalSize = files.Sum(f => f.SizeBytes);
+        IsPreviewLarge = PreviewTotalSize > LargeBackupThresholdBytes;
+
+        PreviewSummary = files.Count == 0
+            ? "Файлы сохранений не найдены"
+            : $"В бэкап войдёт файлов: {files.Count} ({MainViewModel.FormatSize(PreviewTotalSize)})";
+    }
 
     private void RefreshExecutableCandidates()
     {

@@ -35,6 +35,18 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _statusText = "Готово";
 
+    /// <summary>Идёт ли сейчас операция (создание бэкапа).</summary>
+    [ObservableProperty]
+    private bool _isBusy;
+
+    /// <summary>Индикатор активности (для «живой» точки в интерфейсе).</summary>
+    [ObservableProperty]
+    private bool _isActive;
+
+    /// <summary>Текст «последнее действие».</summary>
+    [ObservableProperty]
+    private string _lastActionText = "Ещё не выполнялось";
+
     /// <summary>Список игр.</summary>
     public ObservableCollection<GameProfile> Games { get; } = new();
 
@@ -46,6 +58,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Есть ли выбранный бэкап.</summary>
     public bool HasSelectedBackup => SelectedBackup is not null;
+
+    /// <summary>Суммарный размер бэкапов выбранной игры (текстом).</summary>
+    public string BackupsSummary =>
+        Backups.Count == 0
+            ? "Бэкапов пока нет"
+            : $"Бэкапов: {Backups.Count} · {FormatSize(Backups.Sum(b => b.SizeBytes))}";
 
     public MainViewModel(
         IConfigStore configStore,
@@ -119,26 +137,20 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedGame = Games.FirstOrDefault();
     }
 
-    [RelayCommand]
-    private void CreateBackup()
+    [RelayCommand(CanExecute = nameof(CanRunBackup))]
+    private async Task CreateBackupAsync()
     {
-        if (SelectedGame is null)
-        {
-            return;
-        }
-
-        RunBackup(() => _backupService.CreateBackup(SelectedGame, BackupReason.Manual), "Бэкап создан");
+        await RunBackupAsync(
+            () => _backupService.CreateBackup(SelectedGame!, BackupReason.Manual),
+            "Бэкап создан");
     }
 
-    [RelayCommand]
-    private void CreateQuickBackup()
+    [RelayCommand(CanExecute = nameof(CanRunBackup))]
+    private async Task CreateQuickBackupAsync()
     {
-        if (SelectedGame is null)
-        {
-            return;
-        }
-
-        RunBackup(() => _backupService.CreateQuickBackup(SelectedGame), "Быстрый бэкап создан");
+        await RunBackupAsync(
+            () => _backupService.CreateQuickBackup(SelectedGame!),
+            "Быстрый бэкап создан");
     }
 
     [RelayCommand]
@@ -159,6 +171,7 @@ public sealed partial class MainViewModel : ObservableObject
             _historyService.Delete(SelectedBackup);
             RefreshHistory();
             StatusText = "Бэкап удалён";
+            LastActionText = $"Удалён бэкап: {Path.GetFileName(SelectedBackup.ArchivePath)}";
         }
         catch (Exception ex)
         {
@@ -173,6 +186,7 @@ public sealed partial class MainViewModel : ObservableObject
         Backups.Clear();
         if (SelectedGame is null)
         {
+            OnPropertyChanged(nameof(BackupsSummary));
             return;
         }
 
@@ -180,39 +194,67 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Backups.Add(entry);
         }
+
+        OnPropertyChanged(nameof(BackupsSummary));
     }
 
     partial void OnSelectedGameChanged(GameProfile? value)
     {
         OnPropertyChanged(nameof(HasSelectedGame));
+        CreateBackupCommand.NotifyCanExecuteChanged();
+        CreateQuickBackupCommand.NotifyCanExecuteChanged();
         RefreshHistory();
     }
 
     partial void OnSelectedBackupChanged(BackupEntry? value) =>
         OnPropertyChanged(nameof(HasSelectedBackup));
 
-    private void RunBackup(Func<BackupEntry> action, string successMessage)
+    private bool CanRunBackup() => SelectedGame is not null && !IsBusy;
+
+    private async Task RunBackupAsync(Func<BackupEntry> action, string successMessage)
     {
+        IsBusy = true;
+        IsActive = true;
+        StatusText = "Создание бэкапа...";
+        UpdateCommandStates();
+
         try
         {
-            StatusText = "Создание бэкапа...";
-            var entry = action();
+            // Архивирование выполняем в фоне, чтобы не подвешивать интерфейс.
+            var entry = await Task.Run(action);
+
             RefreshHistory();
             SelectedBackup = Backups.FirstOrDefault(b => b.ArchivePath == entry.ArchivePath);
+
             StatusText = $"{successMessage}: {Path.GetFileName(entry.ArchivePath)} ({FormatSize(entry.SizeBytes)})";
+            LastActionText = $"{successMessage} в {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
         }
         catch (InvalidOperationException ex)
         {
             _logger.LogWarning(ex, "Бэкап не создан");
             _dialogs.ShowError(ex.Message);
             StatusText = "Бэкап не создан";
+            LastActionText = "Бэкап не создан";
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка создания бэкапа");
             _dialogs.ShowError($"Не удалось создать бэкап:\n{ex.Message}");
             StatusText = "Ошибка бэкапа";
+            LastActionText = "Ошибка бэкапа";
         }
+        finally
+        {
+            IsBusy = false;
+            IsActive = false;
+            UpdateCommandStates();
+        }
+    }
+
+    private void UpdateCommandStates()
+    {
+        CreateBackupCommand.NotifyCanExecuteChanged();
+        CreateQuickBackupCommand.NotifyCanExecuteChanged();
     }
 
     private void LoadGames()

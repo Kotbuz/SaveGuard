@@ -18,9 +18,9 @@ public sealed class SaveFileCollectorTests : IDisposable
     }
 
     [Fact]
-    public void CollectFiles_NoFilter_ReturnsAllFilesRecursively()
+    public void CollectFiles_WholeFolder_ReturnsAllFilesRecursively()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.WholeFolder);
         File.WriteAllText(Path.Combine(_savesFolder, "a.sav"), "a");
         Directory.CreateDirectory(Path.Combine(_savesFolder, "sub"));
         File.WriteAllText(Path.Combine(_savesFolder, "sub", "b.dat"), "b");
@@ -31,9 +31,9 @@ public sealed class SaveFileCollectorTests : IDisposable
     }
 
     [Fact]
-    public void CollectFiles_WithFilter_ReturnsOnlyMatches()
+    public void CollectFiles_FilterMode_ReturnsOnlyMatches()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.Filter);
         game.FileFilter = "*.sav";
         File.WriteAllText(Path.Combine(_savesFolder, "a.sav"), "a");
         File.WriteAllText(Path.Combine(_savesFolder, "b.txt"), "b");
@@ -45,9 +45,40 @@ public sealed class SaveFileCollectorTests : IDisposable
     }
 
     [Fact]
+    public void CollectFiles_SingleFileMode_ReturnsOnlyThatFile()
+    {
+        var game = NewGame(SaveSelectionMode.SingleFile);
+        game.SingleFilePath = "slot1.sav";
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "a");
+        File.WriteAllText(Path.Combine(_savesFolder, "slot2.sav"), "b");
+
+        var files = SaveFileCollector.CollectFiles(game);
+
+        files.Should().ContainSingle();
+        Path.GetFileName(files[0]).Should().Be("slot1.sav");
+    }
+
+    [Fact]
+    public void CollectFiles_LatestFileMode_ReturnsMostRecentlyModified()
+    {
+        var game = NewGame(SaveSelectionMode.LatestFile);
+        var older = Path.Combine(_savesFolder, "old.sav");
+        var newer = Path.Combine(_savesFolder, "new.sav");
+        File.WriteAllText(older, "old");
+        File.WriteAllText(newer, "new");
+        File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(newer, DateTime.UtcNow);
+
+        var files = SaveFileCollector.CollectFiles(game);
+
+        files.Should().ContainSingle();
+        Path.GetFileName(files[0]).Should().Be("new.sav");
+    }
+
+    [Fact]
     public void ComputeSignature_ChangesWhenContentChanges()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.WholeFolder);
         File.WriteAllText(Path.Combine(_savesFolder, "a.sav"), "one");
 
         var first = SaveFileCollector.ComputeSignature(game);
@@ -60,7 +91,7 @@ public sealed class SaveFileCollectorTests : IDisposable
     [Fact]
     public void ComputeSignature_StableWhenNothingChanges()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.WholeFolder);
         File.WriteAllText(Path.Combine(_savesFolder, "a.sav"), "one");
 
         var first = SaveFileCollector.ComputeSignature(game);
@@ -72,7 +103,7 @@ public sealed class SaveFileCollectorTests : IDisposable
     [Fact]
     public void ComputeSignature_EmptyFolder_ReturnsEmptyMarker()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.WholeFolder);
 
         SaveFileCollector.ComputeSignature(game).Should().Be("empty");
     }
@@ -80,16 +111,17 @@ public sealed class SaveFileCollectorTests : IDisposable
     [Fact]
     public void CollectFiles_MissingFolder_ReturnsEmpty()
     {
-        var game = NewGame();
+        var game = NewGame(SaveSelectionMode.WholeFolder);
         game.SaveFolder = Path.Combine(_tempRoot, "does-not-exist");
 
         SaveFileCollector.CollectFiles(game).Should().BeEmpty();
     }
 
-    private GameProfile NewGame() => new()
+    private GameProfile NewGame(SaveSelectionMode mode) => new()
     {
         Name = "Test Game",
         SaveFolder = _savesFolder,
+        SelectionMode = mode,
     };
 
     public void Dispose()

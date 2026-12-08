@@ -7,8 +7,22 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="{Binding Title}"
-        Height="640" Width="1000"
+        Height="660" Width="1040"
         WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <!-- Кисть индикатора активности: зелёный при работе, серый в покое -->
+        <Style x:Key="ActivityDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Fill" Value="#B0B0B0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter Property="Fill" Value="#2ECC71" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -46,6 +60,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -56,17 +71,28 @@
                     <Run Text="{Binding SelectedGame.SaveFolder, Mode=OneWay}" />
                 </TextBlock>
 
-                <DockPanel Grid.Row="2">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}"
-                                Padding="10,3" Margin="0,0,6,0" IsEnabled="{Binding HasSelectedGame}" />
-                        <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}"
-                                Padding="10,3" Margin="0,0,6,0" IsEnabled="{Binding HasSelectedGame}" />
-                        <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}"
-                                Padding="10,3" Margin="0,0,6,0" />
-                        <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
-                                Padding="10,3" IsEnabled="{Binding HasSelectedBackup}" />
-                    </StackPanel>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}"
+                            Padding="10,3" Margin="0,0,6,0" />
+                    <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}"
+                            Padding="10,3" Margin="0,0,6,0" />
+                    <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}"
+                            Padding="10,3" Margin="0,0,6,0" />
+                    <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
+                            Padding="10,3" IsEnabled="{Binding HasSelectedBackup}" />
+                </StackPanel>
+
+                <DockPanel Grid.Row="3">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding BackupsSummary}" Foreground="Gray"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Ellipse Style="{StaticResource ActivityDot}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding LastActionText}" Margin="6,0,0,0"
+                                       Foreground="Gray" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
 
                     <DataGrid ItemsSource="{Binding Backups}"
                               SelectedItem="{Binding SelectedBackup}"
@@ -92,7 +118,13 @@
 
         <!-- Строка состояния -->
         <Border Grid.Row="1" Background="#F0F0F0" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0">
-            <TextBlock Text="{Binding StatusText}" Margin="12,6" />
+            <StackPanel Orientation="Horizontal" Margin="12,6">
+                <Ellipse Style="{StaticResource ActivityDot}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="Создание бэкапа..." Margin="16,0,0,0" VerticalAlignment="Center"
+                           Foreground="#2ECC71"
+                           Visibility="{Binding IsBusy, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

@@ -49,6 +49,7 @@ public sealed class BackupServiceTests : IDisposable
     public void CreateBackup_WithFileFilter_OnlyIncludesMatchingFiles()
     {
         var game = NewGame();
+        game.SelectionMode = SaveSelectionMode.Filter;
         game.FileFilter = "*.sav";
         File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "save-one");
         File.WriteAllText(Path.Combine(_savesFolder, "settings.ini"), "not a save");
@@ -145,6 +146,7 @@ public sealed class BackupServiceTests : IDisposable
     {
         Name = "Test Game",
         SaveFolder = _savesFolder,
+        SelectionMode = SaveSelectionMode.WholeFolder,
     };
 
     public void Dispose()

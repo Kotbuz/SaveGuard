@@ -26,11 +26,20 @@ public sealed class GameProfile
     /// <summary>Единственная папка сохранений игры (только сейвы, без настроек).</summary>
     public string SaveFolder { get; set; } = string.Empty;
 
+    /// <summary>Режим выбора файлов для бэкапа (по умолчанию — только последний изменённый файл).</summary>
+    public SaveSelectionMode SelectionMode { get; set; } = SaveSelectionMode.LatestFile;
+
     /// <summary>
-    /// Опциональное сужение до конкретного файла или маски внутри папки сохранений
-    /// (например, "*.sav" или "profile.sav"). Null — бэкапить всю папку.
+    /// Маска файлов внутри папки сохранений (например, "*.sav").
+    /// Используется при <see cref="SaveSelectionMode.Filter"/>.
     /// </summary>
     public string? FileFilter { get; set; }
+
+    /// <summary>
+    /// Относительный путь одного файла внутри папки сохранений.
+    /// Используется при <see cref="SaveSelectionMode.SingleFile"/>.
+    /// </summary>
+    public string? SingleFilePath { get; set; }
 
     /// <summary>Период автоматического бэкапа (по умолчанию 10 минут).</summary>
     public TimeSpan BackupInterval { get; set; } = TimeSpan.FromMinutes(10);

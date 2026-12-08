@@ -30,4 +30,11 @@ public interface IBackupService
     /// </summary>
     /// <param name="game">Профиль игры.</param>
     void ApplyRetention(GameProfile game);
+
+    /// <summary>
+    /// Возвращает список файлов, которые попадут в следующий бэкап игры
+    /// (с учётом папки сохранений и фильтра). Используется для предпросмотра.
+    /// </summary>
+    /// <param name="game">Профиль игры.</param>
+    IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game);
 }

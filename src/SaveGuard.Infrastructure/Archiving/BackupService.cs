@@ -106,6 +106,9 @@ public sealed class BackupService : IBackupService
         }
     }
 
+    public IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game) =>
+        SaveFileCollector.DescribeFiles(game);
+
     private BackupEntry CreateArchive(
         GameProfile game,
         string archivePath,

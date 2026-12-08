@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:GameEditorViewModel}"
         Title="{Binding WindowTitle}"
-        Height="600" Width="640"
+        Height="680" Width="680"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         ShowInTaskbar="False">
@@ -84,7 +84,7 @@
                     </Grid>
                 </GroupBox>
 
-                <GroupBox Header="Сохранения и расписание" Padding="8">
+                <GroupBox Header="Сохранения" Padding="8" Margin="0,0,0,12">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -107,29 +107,95 @@
                         <Button Grid.Row="0" Grid.Column="2" Content="Обзор..."
                                 Command="{Binding BrowseSaveFolderCommand}" Padding="8,2" Margin="0,0,0,8" />
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Фильтр файлов:"
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Что бэкапить:"
                                    VerticalAlignment="Center" Margin="0,0,8,8" />
-                        <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                        <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                  SelectedValue="{Binding SelectionMode}"
+                                  SelectedValuePath="Tag"
+                                  Margin="0,0,0,8">
+                            <ComboBoxItem Content="Только последний сохранённый файл" Tag="LatestFile" />
+                            <ComboBoxItem Content="Только один выбранный файл" Tag="SingleFile" />
+                            <ComboBoxItem Content="Все файлы по маске (например *.sav)" Tag="Filter" />
+                            <ComboBoxItem Content="Всю папку целиком" Tag="WholeFolder" />
+                        </ComboBox>
+
+                        <!-- Маска (режим Filter) -->
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Маска файлов:"
+                                   VerticalAlignment="Center" Margin="0,0,8,8"
+                                   Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                  Text="{Binding FileFilter, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,0,8"
-                                 ToolTip="Необязательно. Например: *.sav. Пусто — вся папка." />
+                                 ToolTip="Например: *.sav"
+                                 Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Период (мин):"
+                        <!-- Один файл (режим SingleFile) -->
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Файл сохранения:"
+                                   VerticalAlignment="Center" Margin="0,0,8,8"
+                                   Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+                        <TextBox Grid.Row="3" Grid.Column="1"
+                                 Text="{Binding SelectedSingleFile, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,0,8,8"
+                                 Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+                        <Button Grid.Row="3" Grid.Column="2" Content="Выбрать..."
+                                Command="{Binding PickSaveFileCommand}" Padding="8,2" Margin="0,0,0,8"
+                                Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+
+                        <!-- Предпросмотр -->
+                        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0">
+                            <TextBlock Text="{Binding PreviewSummary}" Foreground="#2C7A3D"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="Внимание: объём большой. Для игр с историей сохранений выберите «только последний файл»."
+                                       Foreground="#C0392B" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding IsPreviewLarge, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+                        </StackPanel>
+                    </Grid>
+                </GroupBox>
+
+                <GroupBox Header="Файлы в бэкапе" Padding="8" Margin="0,0,0,12">
+                    <DataGrid ItemsSource="{Binding PreviewFiles}"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              HeadersVisibility="Column" CanUserAddRows="False"
+                              Height="150" GridLinesVisibility="Horizontal">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Файл" Width="*"
+                                                Binding="{Binding RelativePath}" />
+                            <DataGridTextColumn Header="Размер" Width="90"
+                                                Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
+                            <DataGridTextColumn Header="Изменён" Width="150"
+                                                Binding="{Binding LastWriteUtc, StringFormat=dd.MM.yyyy HH:mm, ConverterCulture=ru-RU}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </GroupBox>
+
+                <GroupBox Header="Расписание и хранение" Padding="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Период бэкапа (мин):"
                                    VerticalAlignment="Center" Margin="0,0,8,8" />
-                        <TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left"
+                        <TextBox Grid.Row="0" Grid.Column="1" Width="80" HorizontalAlignment="Left"
                                  Text="{Binding BackupIntervalMinutes, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,0,8" />
 
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Хранить копий:"
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Хранить копий:"
                                    VerticalAlignment="Center" Margin="0,0,8,8" />
-                        <TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left"
+                        <TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left"
                                  Text="{Binding MaxBackups, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,0,8"
                                  ToolTip="0 — без ограничения по количеству." />
 
-                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Хранить дней:"
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Хранить дней:"
                                    VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left"
+                        <TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left"
                                  Text="{Binding MaxAgeDays, UpdateSourceTrigger=PropertyChanged}"
                                  ToolTip="0 — без ограничения по возрасту." />
                     </Grid>
