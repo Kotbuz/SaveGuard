@@ -27,6 +27,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IProcessWatcher _processWatcher;
     private readonly ITrayService _trayService;
     private readonly INotificationService _notifications;
+    private readonly IUpdateService _updateService;
+    private readonly IThemeService _themeService;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainViewModel> _logger;
 
@@ -98,6 +100,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Глобальная горячая клавиша быстрого бэкапа.</summary>
     public string? QuickBackupHotkey => _settings.QuickBackupHotkey;
 
+    /// <summary>Текущая версия приложения.</summary>
+    public string AppVersion => _updateService.CurrentVersion;
+
+    /// <summary>Проверять обновления при запуске.</summary>
+    public bool CheckUpdatesOnStartup => _settings.CheckUpdatesOnStartup;
+
     /// <summary>Можно ли запустить игру (выбрана игра, ничего не запущено).</summary>
     public bool CanLaunchGame => SelectedGame is not null && !IsGameRunning;
 
@@ -117,6 +125,8 @@ public sealed partial class MainViewModel : ObservableObject
         IProcessWatcher processWatcher,
         ITrayService trayService,
         INotificationService notifications,
+        IUpdateService updateService,
+        IThemeService themeService,
         IDialogService dialogs,
         ILogger<MainViewModel> logger)
     {
@@ -132,6 +142,8 @@ public sealed partial class MainViewModel : ObservableObject
         _processWatcher = processWatcher;
         _trayService = trayService;
         _notifications = notifications;
+        _updateService = updateService;
+        _themeService = themeService;
         _dialogs = dialogs;
         _logger = logger;
 
@@ -153,6 +165,36 @@ public sealed partial class MainViewModel : ObservableObject
         _logger.LogDebug("MainViewModel создан, игр загружено: {Count}", Games.Count);
     }
 
+    /// <summary>
+    /// Тихая проверка обновлений при запуске: при наличии новой версии
+    /// показывает уведомление. Вызывается после старта окна.
+    /// </summary>
+    public async Task CheckUpdatesOnStartupAsync()
+    {
+        if (!_settings.CheckUpdatesOnStartup || !_updateService.IsInstalled)
+        {
+            return;
+        }
+
+        try
+        {
+            var update = await _updateService.CheckForUpdatesAsync();
+            if (update is not null)
+            {
+                StatusText = $"Доступно обновление {update.Version}";
+                _notifications.Notify(
+                    NotificationCategory.GameLifecycle,
+                    "SaveGuard — доступно обновление",
+                    $"Версия {update.Version}. Откройте «Проверить обновления» для установки.",
+                    force: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Тихая проверка обновлений не удалась");
+        }
+    }
+
     [RelayCommand]
     private void OpenSettings()
     {
@@ -171,6 +213,8 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.NotifyErrors = viewModel.NotifyErrors;
         _settings.NotifyRestore = viewModel.NotifyRestore;
         _settings.NotifyGameLifecycle = viewModel.NotifyGameLifecycle;
+        _settings.CheckUpdatesOnStartup = viewModel.CheckUpdatesOnStartup;
+        _settings.Theme = viewModel.Theme;
         _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
             ? null
             : viewModel.QuickBackupHotkey.Trim();
@@ -190,9 +234,53 @@ public sealed partial class MainViewModel : ObservableObject
         WatchModeEnabled = _settings.WatchModeEnabled;
         SaveSettings();
         RefreshWatcher();
+
+        // Применяем тему (мгновенно отражается в интерфейсе).
+        _themeService.Apply(_settings.Theme);
+
         SettingsApplied?.Invoke(this, EventArgs.Empty);
 
         StatusText = "Настройки сохранены";
+    }
+
+    /// <summary>Проверяет наличие обновлений и предлагает установить.</summary>
+    [RelayCommand]
+    private async Task CheckUpdatesAsync()
+    {
+        IsBusy = true;
+        IsActive = true;
+        StatusText = "Проверка обновлений...";
+        try
+        {
+            var update = await _updateService.CheckForUpdatesAsync();
+            if (update is null)
+            {
+                StatusText = "Обновлений нет";
+                _dialogs.ShowInfo(
+                    $"У вас последняя версия ({_updateService.CurrentVersion}).");
+                return;
+            }
+
+            StatusText = $"Доступно обновление {update.Version}";
+            if (_dialogs.Confirm(
+                    $"Доступна новая версия {update.Version} (у вас {_updateService.CurrentVersion}).\n\n" +
+                    "Скачать и установить сейчас? Приложение перезапустится."))
+            {
+                StatusText = "Загрузка обновления...";
+                await _updateService.DownloadAndApplyAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка проверки обновлений");
+            _dialogs.ShowError($"Не удалось проверить обновления:\n{ex.Message}");
+            StatusText = "Ошибка проверки обновлений";
+        }
+        finally
+        {
+            IsBusy = false;
+            IsActive = false;
+        }
     }
 
     [RelayCommand]

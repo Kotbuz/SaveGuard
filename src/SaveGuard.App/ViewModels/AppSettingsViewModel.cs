@@ -14,6 +14,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 {
     private readonly IStartupService _startupService;
     private readonly INotificationService _notifications;
+    private readonly IUpdateService _updateService;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
     [ObservableProperty]
@@ -46,6 +47,14 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _quickBackupHotkey = string.Empty;
 
+    /// <summary>Проверять обновления при запуске.</summary>
+    [ObservableProperty]
+    private bool _checkUpdatesOnStartup;
+
+    /// <summary>Тема оформления: "System", "Light" или "Dark".</summary>
+    [ObservableProperty]
+    private string _theme = "System";
+
     /// <summary>Идёт ли сейчас ожидание нажатия клавиши.</summary>
     [ObservableProperty]
     private bool _isCapturingHotkey;
@@ -60,10 +69,12 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         AppSettings settings,
         IStartupService startupService,
         INotificationService notifications,
+        IUpdateService updateService,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
         _notifications = notifications;
+        _updateService = updateService;
         _logger = logger;
 
         _watchModeEnabled = settings.WatchModeEnabled;
@@ -75,6 +86,8 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _notifyRestore = settings.NotifyRestore;
         _notifyGameLifecycle = settings.NotifyGameLifecycle;
         _quickBackupHotkey = settings.QuickBackupHotkey ?? string.Empty;
+        _checkUpdatesOnStartup = settings.CheckUpdatesOnStartup;
+        _theme = settings.Theme;
 
         // Текущее состояние автозапуска берём из реестра (источник истины).
         _startWithWindows = _startupService.IsEnabled;
@@ -117,6 +130,35 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     /// <summary>Показать тестовое системное уведомление.</summary>
     [RelayCommand]
     private void TestNotification() => _notifications.ShowTest();
+
+    /// <summary>Текущая версия приложения (для отображения).</summary>
+    public string AppVersion => _updateService.CurrentVersion;
+
+    /// <summary>Проверить обновления и, при подтверждении, установить.</summary>
+    [RelayCommand]
+    private async Task CheckUpdatesAsync()
+    {
+        var update = await _updateService.CheckForUpdatesAsync();
+        if (update is null)
+        {
+            System.Windows.MessageBox.Show(
+                $"У вас последняя версия ({_updateService.CurrentVersion}).",
+                "SaveGuard", System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = System.Windows.MessageBox.Show(
+            $"Доступна новая версия {update.Version} (у вас {_updateService.CurrentVersion}).\n\n" +
+            "Скачать и установить сейчас? Приложение перезапустится.",
+            "SaveGuard", System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Question);
+
+        if (confirm == System.Windows.MessageBoxResult.Yes)
+        {
+            await _updateService.DownloadAndApplyAsync();
+        }
+    }
 
     partial void OnQuickBackupHotkeyChanged(string value) =>
         OnPropertyChanged(nameof(HotkeyButtonText));

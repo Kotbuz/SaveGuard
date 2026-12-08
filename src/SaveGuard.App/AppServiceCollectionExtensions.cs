@@ -19,6 +19,8 @@ public static class AppServiceCollectionExtensions
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<ITrayService, TrayService>();
         services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<IUpdateService, UpdateService>();
+        services.AddSingleton<IThemeService, ThemeService>();
 
         // ViewModel-и и фабрики.
         services.AddSingleton<IGameEditorViewModelFactory, GameEditorViewModelFactory>();

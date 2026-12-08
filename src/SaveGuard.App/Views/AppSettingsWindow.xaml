@@ -7,10 +7,12 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:AppSettingsViewModel}"
         Title="Настройки SaveGuard"
-        Height="600" Width="500"
+        Height="640" Width="520"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        ShowInTaskbar="False">
+        ShowInTaskbar="False"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource FgPrimary}">
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -27,6 +29,19 @@
 
                 <CheckBox Content="Режим наблюдения (ловить игры, запущенные из Steam)"
                           IsChecked="{Binding WatchModeEnabled}" Margin="0,0,0,14" />
+
+                <!-- Оформление -->
+                <GroupBox Header="Оформление" Padding="10" Margin="0,0,0,14">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Тема:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Width="180" SelectedValue="{Binding Theme}"
+                                  SelectedValuePath="Tag">
+                            <ComboBoxItem Content="Как в системе" Tag="System" />
+                            <ComboBoxItem Content="Светлая" Tag="Light" />
+                            <ComboBoxItem Content="Тёмная" Tag="Dark" />
+                        </ComboBox>
+                    </StackPanel>
+                </GroupBox>
 
                 <!-- Уведомления -->
                 <GroupBox Header="Уведомления" Padding="10" Margin="0,0,0,14">
@@ -48,13 +63,15 @@
                                       IsChecked="{Binding NotifyErrors}" />
                         </StackPanel>
 
-                        <TextBlock Foreground="Gray" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap">
-                            <Run Text="Автоматические уведомления (автобэкап, запуск игры) не показываются, когда окно SaveGuard активно. Ручные действия (быстрый бэкап, восстановление) и ошибки показываются всегда." />
-                        </TextBlock>
+                        <TextBlock Foreground="{DynamicResource FgSecondary}" FontSize="11"
+                                   Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Text="Автоматические уведомления (автобэкап, запуск игры) не показываются, когда окно SaveGuard активно. Ручные действия (быстрый бэкап, восстановление) и ошибки показываются всегда." />
 
-                        <Border Background="#FFF7E6" BorderBrush="#E0B040" BorderThickness="1"
-                                CornerRadius="4" Padding="8,6" Margin="0,8,0,0">
-                            <TextBlock FontSize="11" TextWrapping="Wrap">
+                        <Border Background="{DynamicResource BgSubtle}"
+                                BorderBrush="{DynamicResource Warning}" BorderThickness="1"
+                                CornerRadius="6" Padding="8,6" Margin="0,8,0,0">
+                            <TextBlock FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource FgPrimary}">
                                 <Run Text="⚠ " FontWeight="Bold" />
                                 <Run Text="Уведомления не будут видны, пока запущена игра или полноэкранное приложение, если в Windows включён режим «Не беспокоить» или отключены уведомления поверх игр. Включите: Параметры → Система → Уведомления → «Показывать уведомления поверх полноэкранных приложений»." />
                             </TextBlock>
@@ -66,25 +83,45 @@
                     </StackPanel>
                 </GroupBox>
 
+                <!-- Обновления -->
+                <GroupBox Header="Обновления" Padding="10" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Foreground="{DynamicResource FgSecondary}" Margin="0,0,0,8">
+                            <Run Text="Текущая версия: " />
+                            <Run Text="{Binding AppVersion, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                        <CheckBox Content="Проверять обновления при запуске"
+                                  IsChecked="{Binding CheckUpdatesOnStartup}" Margin="0,0,0,8" />
+                        <Button Content="Проверить обновления"
+                                Command="{Binding CheckUpdatesCommand}"
+                                Padding="10,4" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </GroupBox>
+
                 <!-- Горячая клавиша -->
-                <TextBlock Text="Горячая клавиша быстрого бэкапа:" Margin="0,0,0,4" />
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="{Binding HotkeyButtonText}"
-                            Command="{Binding CaptureHotkeyCommand}"
-                            MinWidth="200" Padding="8,4" HorizontalContentAlignment="Center" />
-                    <Button Content="Сбросить" Command="{Binding ResetHotkeyCommand}"
-                            Padding="8,4" Margin="8,0,0,0" />
-                </StackPanel>
-                <TextBlock Text="Нажмите кнопку и затем нужную клавишу (можно с дополнительной панели). Модификаторы — по желанию."
-                           Foreground="Gray" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
-                <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
-                           Foreground="Gray" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
+                <GroupBox Header="Горячая клавиша" Padding="10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{Binding HotkeyButtonText}"
+                                    Command="{Binding CaptureHotkeyCommand}"
+                                    MinWidth="200" Padding="8,4" HorizontalContentAlignment="Center" />
+                            <Button Content="Сбросить" Command="{Binding ResetHotkeyCommand}"
+                                    Padding="8,4" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="Нажмите кнопку и затем нужную клавишу (можно с дополнительной панели). Модификаторы — по желанию."
+                                   Foreground="{DynamicResource FgSecondary}" FontSize="11"
+                                   Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
+                                   Foreground="{DynamicResource FgSecondary}" FontSize="11"
+                                   Margin="0,2,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </GroupBox>
             </StackPanel>
         </ScrollViewer>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Сохранить" Command="{Binding SaveCommand}"
-                    Padding="16,4" Margin="0,0,8,0" IsDefault="True" />
+                    Style="{StaticResource AccentButton}" Padding="16,4" Margin="0,0,8,0" IsDefault="True" />
             <Button Content="Отмена" Command="{Binding CancelCommand}"
                     Padding="16,4" IsCancel="True" />
         </StackPanel>

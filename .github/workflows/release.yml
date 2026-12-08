@@ -1,0 +1,80 @@
+name: Release
+
+# Запускается при пуше тега вида v1.0.0 — собирает установщик (Velopack)
+# и публикует GitHub Release со всеми файлами (Setup.exe, Portable.zip, nupkg,
+# RELEASES, *.json) — из которых приложение берёт обновления.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Установить Velopack CLI
+        run: dotnet tool install -g vpk
+
+      - name: Определить версию из тега
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          "value=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Версия: $version"
+
+      - name: Публикация приложения
+        run: >
+          dotnet publish src/SaveGuard.App/SaveGuard.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=false -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.value }}
+          -o artifacts/publish
+
+      - name: Сборка релиза (Velopack)
+        shell: pwsh
+        run: |
+          vpk pack `
+            --packId SaveGuard `
+            --packVersion ${{ steps.version.outputs.value }} `
+            --packDir artifacts/publish `
+            --mainExe SaveGuard.App.exe `
+            --outputDir artifacts/releases `
+            --channel win `
+            --runtime win-x64 `
+            --packTitle "SaveGuard" `
+            --packAuthors "Kotbuz" `
+            --icon src/SaveGuard.App/saveguard.ico
+
+      - name: Публикация GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ steps.version.outputs.value }}"
+          $tag = "${{ github.ref_name }}"
+
+          # Все файлы из artifacts/releases прикладываем к релизу.
+          $files = Get-ChildItem artifacts/releases | ForEach-Object { $_.FullName }
+
+          $releaseArgs = @($tag, '--title', "SaveGuard $version", '--latest')
+          if (Test-Path RELEASE_NOTES.md) {
+            $releaseArgs += @('--notes-file', 'RELEASE_NOTES.md')
+          } else {
+            $releaseArgs += @('--notes', "SaveGuard $version")
+          }
+
+          gh release create @releaseArgs @files

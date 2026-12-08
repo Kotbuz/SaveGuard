@@ -16,6 +16,7 @@
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="8.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -25,6 +26,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>saveguard.ico</ApplicationIcon>
+    <!-- Своя точка входа (Program.Main) для интеграции с Velopack. -->
+    <StartupObject>SaveGuard.App.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>

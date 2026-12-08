@@ -47,6 +47,16 @@ public sealed class AppSettings
     /// <summary>Глобальная горячая клавиша быстрого бэкапа (например, "Ctrl+Shift+F5").</summary>
     public string? QuickBackupHotkey { get; set; }
 
+    /// <summary>
+    /// Проверять обновления при запуске приложения (по умолчанию выключено).
+    /// </summary>
+    public bool CheckUpdatesOnStartup { get; set; }
+
+    /// <summary>
+    /// Тема оформления: "Light", "Dark" или "System" (по умолчанию — системная).
+    /// </summary>
+    public string Theme { get; set; } = "System";
+
     /// <summary>Уровень логирования (Verbose, Debug, Information, Warning, Error).</summary>
     public string LogLevel { get; set; } = "Information";
 

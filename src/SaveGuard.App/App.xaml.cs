@@ -31,6 +31,17 @@ public partial class App : Application
         var version = typeof(App).Assembly.GetName().Version?.ToString() ?? "0.0.0";
         logger.LogInformation("SaveGuard запущен. Версия {Version}", version);
 
+        // Применяем тему оформления из настроек.
+        try
+        {
+            var settings = _host.Services.GetRequiredService<IConfigStore>().Load();
+            _host.Services.GetRequiredService<Services.IThemeService>().Apply(settings.Theme);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось применить тему оформления");
+        }
+
         // Глобальные обработчики необработанных исключений.
         DispatcherUnhandledException += (_, args) =>
         {
@@ -45,6 +56,9 @@ public partial class App : Application
 
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
+
+        // Тихая проверка обновлений при запуске (если включена в настройках).
+        _ = mainWindow.RunStartupUpdateCheckAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

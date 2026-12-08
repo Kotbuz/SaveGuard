@@ -10,6 +10,8 @@
         Height="680" Width="680"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource FgPrimary}"
         ShowInTaskbar="False">
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -156,10 +158,10 @@
 
                         <!-- Предпросмотр -->
                         <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0">
-                            <TextBlock Text="{Binding PreviewSummary}" Foreground="#2C7A3D"
+                            <TextBlock Text="{Binding PreviewSummary}" Foreground="{DynamicResource Success}"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="Внимание: объём большой. Для игр с историей сохранений выберите «только последний файл»."
-                                       Foreground="#C0392B" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Visibility="{Binding IsPreviewLarge, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
                         </StackPanel>
                     </Grid>
@@ -225,7 +227,7 @@
         <!-- Кнопки -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Сохранить" Command="{Binding SaveCommand}"
-                    Padding="16,4" Margin="0,0,8,0" IsDefault="True" />
+                    Style="{StaticResource AccentButton}" Padding="16,4" Margin="0,0,8,0" IsDefault="True" />
             <Button Content="Отмена" Command="{Binding CancelCommand}"
                     Padding="16,4" IsCancel="True" />
         </StackPanel>

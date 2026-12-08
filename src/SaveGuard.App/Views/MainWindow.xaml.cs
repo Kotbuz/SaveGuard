@@ -79,6 +79,9 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    /// <summary>Тихая проверка обновлений при запуске (после показа окна).</summary>
+    public Task RunStartupUpdateCheckAsync() => _viewModel.CheckUpdatesOnStartupAsync();
+
     private void ExitApplication()
     {
         _allowClose = true;

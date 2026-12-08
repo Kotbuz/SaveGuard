@@ -8,18 +8,21 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="{Binding Title}"
-        Height="660" Width="1040"
+        Height="680" Width="1060"
+        MinHeight="520" MinWidth="820"
         Icon="pack://application:,,,/saveguard.ico"
+        Background="{DynamicResource BgWindow}"
+        Foreground="{DynamicResource FgPrimary}"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
-        <!-- Кисть индикатора активности: зелёный при работе, серый в покое -->
+        <!-- Индикатор активности: зелёный при работе, серый в покое -->
         <Style x:Key="ActivityDot" TargetType="Ellipse">
             <Setter Property="Width" Value="10" />
             <Setter Property="Height" Value="10" />
-            <Setter Property="Fill" Value="#B0B0B0" />
+            <Setter Property="Fill" Value="{DynamicResource FgSecondary}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                    <Setter Property="Fill" Value="#2ECC71" />
+                    <Setter Property="Fill" Value="{DynamicResource Success}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -33,92 +36,98 @@
         </Grid.RowDefinitions>
 
         <!-- Шапка с логотипом -->
-        <Border Grid.Row="0" Background="#0F172A" Padding="12,8">
+        <Border Grid.Row="0" Background="{DynamicResource BgHeader}" Padding="14,10">
             <StackPanel Orientation="Horizontal">
-                <views:LogoView Width="36" Height="36" />
+                <views:LogoView Width="34" Height="34" />
                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="SaveGuard" Foreground="White" FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="Защита сохранений игр" Foreground="#94A3B8" FontSize="11" />
+                    <TextBlock Text="SaveGuard" Foreground="{DynamicResource FgOnHeader}"
+                               FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="Защита сохранений игр"
+                               Foreground="{DynamicResource FgOnHeaderSubtle}" FontSize="11" />
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" Margin="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280" MinWidth="200" />
+                <ColumnDefinition Width="290" MinWidth="220" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- Левая панель: список игр -->
-            <DockPanel Grid.Column="0" Margin="12">
-                <TextBlock DockPanel.Dock="Top" Text="Игры" FontSize="16"
-                           FontWeight="SemiBold" Margin="0,0,0,8" />
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Text="Игры" FontSize="15"
+                           FontWeight="SemiBold" Margin="2,0,0,8" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <CheckBox Content="Режим наблюдения"
                               IsChecked="{Binding WatchModeEnabled}"
-                              Margin="0,0,0,8"
+                              Margin="0,0,0,10"
                               ToolTip="Ловить игру, даже если она запущена не через SaveGuard (например, из Steam)." />
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Добавить" Command="{Binding AddGameCommand}" Padding="8,3" Margin="0,0,6,0" />
-                        <Button Content="Изменить" Command="{Binding EditGameCommand}" Padding="8,3" Margin="0,0,6,0"
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="Добавить" Command="{Binding AddGameCommand}" Margin="0,0,6,6" />
+                        <Button Content="Изменить" Command="{Binding EditGameCommand}" Margin="0,0,6,6"
                                 IsEnabled="{Binding HasSelectedGame}" />
-                        <Button Content="Удалить" Command="{Binding RemoveGameCommand}" Padding="8,3"
+                        <Button Content="Удалить" Command="{Binding RemoveGameCommand}" Margin="0,0,0,6"
                                 IsEnabled="{Binding HasSelectedGame}" />
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
-                <ListBox ItemsSource="{Binding Games}"
-                         SelectedItem="{Binding SelectedGame}"
-                         DisplayMemberPath="Name" />
+                <Border Background="{DynamicResource BgPanel}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="4">
+                    <ListBox ItemsSource="{Binding Games}"
+                             SelectedItem="{Binding SelectedGame}"
+                             DisplayMemberPath="Name"
+                             Background="Transparent" BorderThickness="0" />
+                </Border>
             </DockPanel>
 
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch"
-                          Background="#22000000" />
+                          Background="Transparent" />
 
             <!-- Правая панель: детали игры -->
-            <Grid Grid.Column="2" Margin="12">
+            <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Text="{Binding SelectedGame.Name, FallbackValue='Игра не выбрана'}"
-                           FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
-                <TextBlock Grid.Row="1" Margin="0,0,0,12" Foreground="Gray">
-                    <Run Text="Сохранения: " />
-                    <Run Text="{Binding SelectedGame.SaveFolder, Mode=OneWay}" />
-                </TextBlock>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="{Binding SelectedGame.Name, FallbackValue='Игра не выбрана'}"
+                               FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource FgSecondary}"
+                               TextTrimming="CharacterEllipsis">
+                        <Run Text="Сохранения: " />
+                        <Run Text="{Binding SelectedGame.SaveFolder, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
 
-                <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12">
                     <Button Content="▶ Играть" Command="{Binding LaunchGameCommand}"
-                            Padding="10,3" Margin="0,0,6,6" FontWeight="SemiBold" />
-                    <Button Content="■ Остановить" Command="{Binding StopGameCommand}"
-                            Padding="10,3" Margin="0,0,6,6" />
-                    <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,6" />
-                    <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,6" />
-                    <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}"
-                            Padding="10,3" Margin="0,0,6,6" />
+                            Style="{StaticResource AccentButton}" Margin="0,0,6,6" />
+                    <Button Content="■ Остановить" Command="{Binding StopGameCommand}" Margin="0,0,6,6" />
+                    <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}" Margin="0,0,6,6" />
+                    <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}" Margin="0,0,6,6" />
                     <Button Content="Восстановить" Command="{Binding RestoreBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}"
-                            FontWeight="SemiBold" />
+                            Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
                     <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
-                    <Button Content="Настройки" Command="{Binding OpenSettingsCommand}"
-                            Padding="10,3" Margin="0,0,6,6" />
+                            Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
+                    <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}" Margin="0,0,6,6" />
+                    <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Margin="0,0,6,6" />
+                    <Button Content="Настройки" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,6" />
                 </WrapPanel>
 
-                <DockPanel Grid.Row="3">
+                <DockPanel Grid.Row="2">
                     <!-- Баннер: игра запущена, идут автобэкапы -->
-                    <Border DockPanel.Dock="Top" Background="#E8F8EE" BorderBrush="#2ECC71"
-                            BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,8"
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource BgSubtle}"
+                            BorderBrush="{DynamicResource Success}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
                             Visibility="{Binding IsGameRunning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="10" Height="10" Fill="#2ECC71" VerticalAlignment="Center" />
-                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center">
+                            <Ellipse Width="10" Height="10" Fill="{DynamicResource Success}" VerticalAlignment="Center" />
+                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource FgPrimary}">
                                 <Run Text="Игра запущена: " />
                                 <Run Text="{Binding RunningGameName, Mode=OneWay}" FontWeight="SemiBold" />
                                 <Run Text=" — автоматические бэкапы активны" />
@@ -127,45 +136,53 @@
                     </Border>
 
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <TextBlock Text="{Binding BackupsSummary}" Foreground="Gray"
+                        <TextBlock Text="{Binding BackupsSummary}" Foreground="{DynamicResource FgSecondary}"
                                    VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
                             <Ellipse Style="{StaticResource ActivityDot}" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding LastActionText}" Margin="6,0,0,0"
-                                       Foreground="Gray" VerticalAlignment="Center" />
+                                       Foreground="{DynamicResource FgSecondary}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Grid>
 
-                    <DataGrid ItemsSource="{Binding Backups}"
-                              SelectedItem="{Binding SelectedBackup}"
-                              AutoGenerateColumns="False"
-                              IsReadOnly="True"
-                              HeadersVisibility="Column"
-                              CanUserAddRows="False"
-                              GridLinesVisibility="Horizontal">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Дата и время" Width="180"
-                                                Binding="{Binding CreatedUtc, StringFormat=dd.MM.yyyy HH:mm:ss, ConverterCulture=ru-RU}" />
-                            <DataGridTextColumn Header="Тип" Width="120"
-                                                Binding="{Binding Reason}" />
-                            <DataGridTextColumn Header="Размер" Width="100"
-                                                Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
-                            <DataGridTextColumn Header="Файл" Width="*"
-                                                Binding="{Binding ArchivePath}" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <Border Background="{DynamicResource BgPanel}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="1">
+                        <DataGrid ItemsSource="{Binding Backups}"
+                                  SelectedItem="{Binding SelectedBackup}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  HeadersVisibility="Column"
+                                  CanUserAddRows="False"
+                                  GridLinesVisibility="Horizontal"
+                                  Background="Transparent" BorderThickness="0"
+                                  RowHeaderWidth="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Дата и время" Width="180"
+                                                    Binding="{Binding CreatedUtc, StringFormat=dd.MM.yyyy HH:mm:ss, ConverterCulture=ru-RU}" />
+                                <DataGridTextColumn Header="Тип" Width="120"
+                                                    Binding="{Binding Reason}" />
+                                <DataGridTextColumn Header="Размер" Width="100"
+                                                    Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
+                                <DataGridTextColumn Header="Файл" Width="*"
+                                                    Binding="{Binding ArchivePath}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
                 </DockPanel>
             </Grid>
         </Grid>
 
         <!-- Строка состояния -->
-        <Border Grid.Row="2" Background="#F0F0F0" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" Margin="12,6">
+        <Border Grid.Row="2" Background="{DynamicResource BgSubtle}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" Margin="14,7">
                 <Ellipse Style="{StaticResource ActivityDot}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource FgPrimary}" />
                 <TextBlock Text="Создание бэкапа..." Margin="16,0,0,0" VerticalAlignment="Center"
-                           Foreground="#2ECC71"
+                           Foreground="{DynamicResource Success}"
                            Visibility="{Binding IsBusy, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
             </StackPanel>
         </Border>
