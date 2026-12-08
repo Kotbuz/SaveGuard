@@ -1,0 +1,89 @@
+using FluentAssertions;
+using SaveGuard.Infrastructure.Steam;
+using Xunit;
+
+namespace SaveGuard.Tests.Steam;
+
+public sealed class ExecutableFinderTests : IDisposable
+{
+    private readonly string _tempRoot;
+    private readonly ExecutableFinder _finder = new();
+
+    public ExecutableFinderTests()
+    {
+        _tempRoot = Path.Combine(Path.GetTempPath(), "SaveGuardExeTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_tempRoot);
+    }
+
+    [Fact]
+    public void FindCandidates_ExcludesServiceExecutables()
+    {
+        // Arrange
+        var gameFolder = Path.Combine(_tempRoot, "MyGame");
+        Directory.CreateDirectory(gameFolder);
+        Touch(Path.Combine(gameFolder, "MyGame.exe"));
+        Touch(Path.Combine(gameFolder, "vcredist_x64.exe"));
+        Touch(Path.Combine(gameFolder, "UnityCrashHandler64.exe"));
+
+        // Act
+        var candidates = _finder.FindCandidates(gameFolder);
+
+        // Assert
+        candidates.Should().ContainSingle();
+        Path.GetFileName(candidates[0]).Should().Be("MyGame.exe");
+    }
+
+    [Fact]
+    public void FindCandidates_ExcludesFilesInServiceFolders()
+    {
+        // Arrange
+        var gameFolder = Path.Combine(_tempRoot, "MyGame");
+        var redist = Path.Combine(gameFolder, "_CommonRedist", "DirectX");
+        Directory.CreateDirectory(redist);
+        Touch(Path.Combine(gameFolder, "MyGame.exe"));
+        Touch(Path.Combine(redist, "DXSETUP.exe"));
+
+        // Act
+        var candidates = _finder.FindCandidates(gameFolder);
+
+        // Assert
+        candidates.Should().ContainSingle();
+        Path.GetFileName(candidates[0]).Should().Be("MyGame.exe");
+    }
+
+    [Fact]
+    public void FindCandidates_RanksShallowAndNamedMatchFirst()
+    {
+        // Arrange
+        var gameFolder = Path.Combine(_tempRoot, "SuperGame");
+        var nested = Path.Combine(gameFolder, "bin", "x64", "release");
+        Directory.CreateDirectory(nested);
+        Touch(Path.Combine(nested, "helper.exe"));
+        Touch(Path.Combine(gameFolder, "SuperGame.exe"));
+
+        // Act
+        var candidates = _finder.FindCandidates(gameFolder);
+
+        // Assert
+        candidates.Should().HaveCount(2);
+        Path.GetFileName(candidates[0]).Should().Be("SuperGame.exe");
+    }
+
+    [Fact]
+    public void FindCandidates_MissingFolder_ReturnsEmpty()
+    {
+        var candidates = _finder.FindCandidates(Path.Combine(_tempRoot, "DoesNotExist"));
+
+        candidates.Should().BeEmpty();
+    }
+
+    private static void Touch(string path) => File.WriteAllText(path, string.Empty);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempRoot))
+        {
+            Directory.Delete(_tempRoot, recursive: true);
+        }
+    }
+}
