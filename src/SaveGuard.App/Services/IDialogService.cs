@@ -23,6 +23,12 @@ public interface IDialogService
     /// <param name="viewModel">ViewModel редактора.</param>
     bool EditGame(GameEditorViewModel viewModel);
 
+    /// <summary>
+    /// Открывает окно настроек приложения. Возвращает true, если пользователь сохранил.
+    /// </summary>
+    /// <param name="viewModel">ViewModel настроек.</param>
+    bool EditAppSettings(AppSettingsViewModel viewModel);
+
     /// <summary>Показывает информационное сообщение.</summary>
     void ShowInfo(string message, string title = "SaveGuard");
 

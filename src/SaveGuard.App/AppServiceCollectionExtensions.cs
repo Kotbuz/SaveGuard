@@ -17,14 +17,17 @@ public static class AppServiceCollectionExtensions
     {
         // Сервисы приложения.
         services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<ITrayService, TrayService>();
 
         // ViewModel-и и фабрики.
         services.AddSingleton<IGameEditorViewModelFactory, GameEditorViewModelFactory>();
+        services.AddSingleton<IAppSettingsViewModelFactory, AppSettingsViewModelFactory>();
         services.AddSingleton<MainViewModel>();
 
         // Окна.
         services.AddSingleton<MainWindow>();
         services.AddTransient<GameEditorWindow>();
+        services.AddTransient<AppSettingsWindow>();
 
         return services;
     }

@@ -3,6 +3,7 @@ using SaveGuard.Core.Abstractions;
 using SaveGuard.Infrastructure.Archiving;
 using SaveGuard.Infrastructure.Config;
 using SaveGuard.Infrastructure.Processes;
+using SaveGuard.Infrastructure.Startup;
 using SaveGuard.Infrastructure.Steam;
 
 namespace SaveGuard.Infrastructure;
@@ -28,6 +29,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IGameLauncher, GameLauncher>();
         services.AddSingleton<IBackupScheduler, BackupScheduler>();
         services.AddSingleton<IProcessWatcher, ProcessWatcher>();
+        services.AddSingleton<IStartupService, StartupService>();
         return services;
     }
 }

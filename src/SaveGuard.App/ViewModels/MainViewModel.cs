@@ -20,6 +20,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IBackupHistoryService _historyService;
     private readonly IRestoreService _restoreService;
     private readonly IGameEditorViewModelFactory _editorFactory;
+    private readonly IAppSettingsViewModelFactory _settingsFactory;
+    private readonly IStartupService _startupService;
     private readonly IGameLauncher _gameLauncher;
     private readonly IBackupScheduler _scheduler;
     private readonly IProcessWatcher _processWatcher;
@@ -30,6 +32,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     // Игра, которая сейчас запущена (для корректной остановки).
     private GameProfile? _runningGame;
+
+    /// <summary>Событие: изменились настройки, требующие применения (горячая клавиша и т.п.).</summary>
+    public event EventHandler? SettingsApplied;
 
     [ObservableProperty]
     private string _title = "SaveGuard";
@@ -85,6 +90,12 @@ public sealed partial class MainViewModel : ObservableObject
             ? "Бэкапов пока нет"
             : $"Бэкапов: {Backups.Count} · {FormatSize(Backups.Sum(b => b.SizeBytes))}";
 
+    /// <summary>Сворачивать ли окно в трей при закрытии.</summary>
+    public bool MinimizeToTray => _settings.MinimizeToTray;
+
+    /// <summary>Глобальная горячая клавиша быстрого бэкапа.</summary>
+    public string? QuickBackupHotkey => _settings.QuickBackupHotkey;
+
     /// <summary>Можно ли запустить игру (выбрана игра, ничего не запущено).</summary>
     public bool CanLaunchGame => SelectedGame is not null && !IsGameRunning;
 
@@ -97,6 +108,8 @@ public sealed partial class MainViewModel : ObservableObject
         IBackupHistoryService historyService,
         IRestoreService restoreService,
         IGameEditorViewModelFactory editorFactory,
+        IAppSettingsViewModelFactory settingsFactory,
+        IStartupService startupService,
         IGameLauncher gameLauncher,
         IBackupScheduler scheduler,
         IProcessWatcher processWatcher,
@@ -108,6 +121,8 @@ public sealed partial class MainViewModel : ObservableObject
         _historyService = historyService;
         _restoreService = restoreService;
         _editorFactory = editorFactory;
+        _settingsFactory = settingsFactory;
+        _startupService = startupService;
         _gameLauncher = gameLauncher;
         _scheduler = scheduler;
         _processWatcher = processWatcher;
@@ -130,6 +145,42 @@ public sealed partial class MainViewModel : ObservableObject
         _processWatcher.Configure(_settings.Games, _settings.WatchModeEnabled);
 
         _logger.LogDebug("MainViewModel создан, игр загружено: {Count}", Games.Count);
+    }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        var viewModel = _settingsFactory.Create(_settings);
+        if (!_dialogs.EditAppSettings(viewModel))
+        {
+            return;
+        }
+
+        // Применяем настройки.
+        _settings.WatchModeEnabled = viewModel.WatchModeEnabled;
+        _settings.MinimizeToTray = viewModel.MinimizeToTray;
+        _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
+            ? null
+            : viewModel.QuickBackupHotkey.Trim();
+
+        // Автозапуск — источник истины реестр.
+        try
+        {
+            _startupService.SetEnabled(viewModel.StartWithWindows);
+            _settings.StartWithWindows = viewModel.StartWithWindows;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось изменить автозапуск");
+            _dialogs.ShowError($"Не удалось изменить автозапуск:\n{ex.Message}");
+        }
+
+        WatchModeEnabled = _settings.WatchModeEnabled;
+        SaveSettings();
+        RefreshWatcher();
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
+
+        StatusText = "Настройки сохранены";
     }
 
     [RelayCommand]
@@ -229,6 +280,24 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await RunBackupAsync(
             () => _backupService.CreateQuickBackup(SelectedGame!),
+            "Быстрый бэкап создан");
+    }
+
+    /// <summary>
+    /// Выполняет быстрый бэкап выбранной игры. Используется треем и горячей клавишей.
+    /// </summary>
+    public async Task QuickBackupFromTrayAsync()
+    {
+        // Если игра запущена — бэкапим именно её.
+        var game = _runningGame ?? SelectedGame;
+        if (game is null)
+        {
+            StatusText = "Нет игры для быстрого бэкапа";
+            return;
+        }
+
+        await RunBackupAsync(
+            () => _backupService.CreateQuickBackup(game),
             "Быстрый бэкап создан");
     }
 

@@ -26,4 +26,8 @@
     <ApplicationIcon>saveguard.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
 </Project>

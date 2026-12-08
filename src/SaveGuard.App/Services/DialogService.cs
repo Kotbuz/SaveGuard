@@ -59,6 +59,23 @@ public sealed class DialogService : IDialogService
         return window.ShowDialog() == true;
     }
 
+    public bool EditAppSettings(AppSettingsViewModel viewModel)
+    {
+        var window = new AppSettingsWindow
+        {
+            DataContext = viewModel,
+            Owner = Application.Current.MainWindow,
+        };
+
+        viewModel.CloseRequested += (_, result) =>
+        {
+            window.DialogResult = result;
+            window.Close();
+        };
+
+        return window.ShowDialog() == true;
+    }
+
     public void ShowInfo(string message, string title = "SaveGuard") =>
         MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Information);
 

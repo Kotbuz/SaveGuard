@@ -1,0 +1,34 @@
+using Microsoft.Extensions.Logging;
+using SaveGuard.Core.Abstractions;
+using SaveGuard.Core.Models;
+
+namespace SaveGuard.App.ViewModels;
+
+/// <summary>
+/// Создаёт экземпляры <see cref="AppSettingsViewModel"/>.
+/// </summary>
+public interface IAppSettingsViewModelFactory
+{
+    /// <summary>Создаёт ViewModel настроек приложения.</summary>
+    AppSettingsViewModel Create(AppSettings settings);
+}
+
+/// <summary>
+/// Реализация фабрики настроек приложения.
+/// </summary>
+public sealed class AppSettingsViewModelFactory : IAppSettingsViewModelFactory
+{
+    private readonly IStartupService _startupService;
+    private readonly ILogger<AppSettingsViewModel> _logger;
+
+    public AppSettingsViewModelFactory(
+        IStartupService startupService,
+        ILogger<AppSettingsViewModel> logger)
+    {
+        _startupService = startupService;
+        _logger = logger;
+    }
+
+    public AppSettingsViewModel Create(AppSettings settings) =>
+        new(settings, _startupService, _logger);
+}

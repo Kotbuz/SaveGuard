@@ -1,0 +1,45 @@
+<Window x:Class="SaveGuard.App.Views.AppSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SaveGuard.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:AppSettingsViewModel}"
+        Title="Настройки SaveGuard"
+        Height="340" Width="460"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <CheckBox Content="Запускать вместе с Windows"
+                      IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10" />
+
+            <CheckBox Content="Сворачивать в трей при закрытии окна"
+                      IsChecked="{Binding MinimizeToTray}" Margin="0,0,0,10" />
+
+            <CheckBox Content="Режим наблюдения (ловить игры, запущенные из Steam)"
+                      IsChecked="{Binding WatchModeEnabled}" Margin="0,0,0,10" />
+
+            <TextBlock Text="Горячая клавиша быстрого бэкапа:" Margin="0,6,0,4" />
+            <TextBox Text="{Binding QuickBackupHotkey, UpdateSourceTrigger=PropertyChanged}"
+                     Width="200" HorizontalAlignment="Left"
+                     ToolTip="Например: Ctrl+Shift+F5. Пусто — клавиша отключена." />
+            <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
+                       Foreground="Gray" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Сохранить" Command="{Binding SaveCommand}"
+                    Padding="16,4" Margin="0,0,8,0" IsDefault="True" />
+            <Button Content="Отмена" Command="{Binding CancelCommand}"
+                    Padding="16,4" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</Window>
