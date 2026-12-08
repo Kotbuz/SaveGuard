@@ -269,22 +269,29 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        // Восстановление требует закрытой игры: иначе перезапишем занятые файлы.
-        if (IsGameRunning)
-        {
-            _dialogs.ShowError(
-                "Игра запущена. Закройте игру перед восстановлением сохранений.");
-            return;
-        }
-
         var entry = SelectedBackup;
         var when = entry.CreatedUtc.ToLocalTime().ToString("g");
 
-        if (!_dialogs.Confirm(
-                $"Восстановить сохранения из бэкапа от {when}?\n\n" +
-                "Текущие сохранения будут сохранены отдельным страховочным бэкапом."))
+        // Если игра запущена — предупреждаем, но не запрещаем восстановление.
+        if (IsGameRunning)
         {
-            return;
+            if (!_dialogs.Confirm(
+                    $"Игра \"{RunningGameName}\" сейчас запущена.\n\n" +
+                    "Перед восстановлением лучше выйти в главное меню игры или закрыть её — " +
+                    "иначе занятые файлы могут не перезаписаться.\n\n" +
+                    "Попробовать восстановить сейчас?"))
+            {
+                return;
+            }
+        }
+        else
+        {
+            if (!_dialogs.Confirm(
+                    $"Восстановить сохранения из бэкапа от {when}?\n\n" +
+                    "Текущие сохранения будут сохранены отдельным страховочным бэкапом."))
+            {
+                return;
+            }
         }
 
         IsBusy = true;
@@ -319,7 +326,18 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 StatusText = "Восстановление не удалось";
                 LastActionText = "Ошибка восстановления";
-                _dialogs.ShowError(result.Message);
+
+                // Если файлы заняты — скорее всего виновата запущенная игра.
+                if (result.LikelyFileLocked)
+                {
+                    _dialogs.ShowError(
+                        "Не удалось восстановить сохранения — файлы заняты.\n\n" +
+                        "Закройте игру полностью и повторите восстановление.");
+                }
+                else
+                {
+                    _dialogs.ShowError(result.Message);
+                }
             }
         }
         catch (Exception ex)

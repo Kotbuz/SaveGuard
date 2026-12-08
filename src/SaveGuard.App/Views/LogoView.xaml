@@ -1,0 +1,53 @@
+<UserControl x:Class="SaveGuard.App.Views.LogoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignWidth="256" d:DesignHeight="256"
+             IsHitTestVisible="False">
+    <!-- Векторный логотип SaveGuard: дискета со щитом.
+         Перенесён из save-shield-logo.svg (viewBox 0 0 256 256). -->
+    <Viewbox Stretch="Uniform">
+        <Canvas Width="256" Height="256">
+            <Canvas.Resources>
+                <LinearGradientBrush x:Key="ShieldGrad" MappingMode="Absolute"
+                                     StartPoint="128,108" EndPoint="216,228">
+                    <GradientStop Color="#3B82F6" Offset="0" />
+                    <GradientStop Color="#1D4ED8" Offset="1" />
+                </LinearGradientBrush>
+                <LinearGradientBrush x:Key="DiskGrad" MappingMode="Absolute"
+                                     StartPoint="36,36" EndPoint="188,188">
+                    <GradientStop Color="#1E293B" Offset="0" />
+                    <GradientStop Color="#0F172A" Offset="1" />
+                </LinearGradientBrush>
+            </Canvas.Resources>
+
+            <!-- Диск (основа сохранения) -->
+            <Path Fill="{StaticResource DiskGrad}"
+                  Data="M52 36H156L188 68V172C188 180.837 180.837 188 172 188H52C43.1634 188 36 180.837 36 172V52C36 43.1634 43.1634 36 52 36Z" />
+
+            <!-- Металлическая шторка сверху -->
+            <Rectangle Canvas.Left="68" Canvas.Top="36" Width="76" Height="48" RadiusX="6" RadiusY="6" Fill="#F8FAFC" />
+            <Rectangle Canvas.Left="122" Canvas.Top="44" Width="12" Height="32" RadiusX="3" RadiusY="3" Fill="#0F172A" />
+
+            <!-- Область наклейки снизу -->
+            <Rectangle Canvas.Left="60" Canvas.Top="108" Width="104" Height="64" RadiusX="6" RadiusY="6" Fill="#F8FAFC" />
+            <Line X1="76" Y1="128" X2="132" Y2="128" Stroke="#94A3B8" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Line X1="76" Y1="146" X2="116" Y2="146" Stroke="#94A3B8" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+
+            <!-- Белая высечка под щит -->
+            <Path Fill="#FFFFFF"
+                  Data="M172 100L224 120V162C224 198 201 224 172 236C143 224 120 198 120 162V120L172 100Z" />
+
+            <!-- Щит (защита) -->
+            <Path Fill="{StaticResource ShieldGrad}"
+                  Data="M172 108L216 125V161C216 192 196 215 172 226C148 215 128 192 128 161V125L172 108Z" />
+
+            <!-- Галочка внутри щита -->
+            <Path Stroke="#FFFFFF" StrokeThickness="9" StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                  Data="M155 166L167 178L191 152" />
+        </Canvas>
+    </Viewbox>
+</UserControl>

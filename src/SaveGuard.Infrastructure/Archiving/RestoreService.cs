@@ -96,12 +96,17 @@ public sealed class RestoreService : IRestoreService
         }
         catch (Exception ex)
         {
+            var locked = ex is IOException or UnauthorizedAccessException;
+
             _logger.LogError(ex, "Ошибка восстановления для {Game}", game.Name);
             return new RestoreResult
             {
                 Success = false,
                 PreRestoreBackup = safetyBackup,
-                Message = $"Не удалось восстановить сохранения: {ex.Message}",
+                LikelyFileLocked = locked,
+                Message = locked
+                    ? "Не удалось восстановить сохранения: файлы заняты (вероятно, запущена игра)."
+                    : $"Не удалось восстановить сохранения: {ex.Message}",
             };
         }
     }

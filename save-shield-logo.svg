@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="shieldGrad" x1="128" y1="108" x2="216" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="diskGrad" x1="36" y1="36" x2="188" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Диск (основа сохранения) -->
+  <path d="M52 36H156L188 68V172C188 180.837 180.837 188 172 188H52C43.1634 188 36 180.837 36 172V52C36 43.1634 43.1634 36 52 36Z" fill="url(#diskGrad)"/>
+  
+  <!-- Металлическая шторка сверху -->
+  <rect x="68" y="36" width="76" height="48" rx="6" fill="#F8FAFC"/>
+  <rect x="122" y="44" width="12" height="32" rx="3" fill="#0F172A"/>
+
+  <!-- Область наклейки снизу -->
+  <rect x="60" y="108" width="104" height="64" rx="6" fill="#F8FAFC"/>
+  <line x1="76" y1="128" x2="132" y2="128" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="76" y1="146" x2="116" y2="146" stroke="#94A3B8" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Белая высечка (отступ) под щит, чтобы он визуально прикрывал дискету -->
+  <path d="M172 100L224 120V162C224 198 201 224 172 236C143 224 120 198 120 162V120L172 100Z" fill="#FFFFFF"/>
+
+  <!-- Щит (защита) -->
+  <path d="M172 108L216 125V161C216 192 196 215 172 226C148 215 128 192 128 161V125L172 108Z" fill="url(#shieldGrad)"/>
+
+  <!-- Минималистичная галочка внутри щита -->
+  <path d="M155 166L167 178L191 152" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

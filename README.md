@@ -92,6 +92,17 @@ SaveGuard сейчас в разработке. Готов «фундамент�
 
 ---
 
+## Иконка и логотип
+
+Логотип проекта — `save-shield-logo.svg` в корне (дискета со щитом). Иконка приложения
+(`src/SaveGuard.App/saveguard.ico`) генерируется из него утилитой `tools/IconGenerator`:
+
+```
+dotnet run --project tools/IconGenerator -- src/SaveGuard.App/saveguard.ico
+```
+
+---
+
 ## Обратная связь
 
 Проект делается для себя, но если пользуешься им — замечания и идеи приветствуются.

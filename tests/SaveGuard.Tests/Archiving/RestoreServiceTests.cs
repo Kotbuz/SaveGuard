@@ -78,6 +78,24 @@ public sealed class RestoreServiceTests : IDisposable
     }
 
     [Fact]
+    public void Restore_WhenTargetFileLocked_ReportsFileLocked()
+    {
+        var game = NewGame();
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "good");
+        var entry = _backupService.CreateBackup(game, BackupReason.Manual);
+
+        // Открываем целевой файл на запись, чтобы восстановление не смогло его заменить.
+        var targetPath = Path.Combine(_savesFolder, "slot1.sav");
+        using var lockStream = new FileStream(
+            targetPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = _restoreService.Restore(game, entry, createSafetyBackup: false);
+
+        result.Success.Should().BeFalse();
+        result.LikelyFileLocked.Should().BeTrue();
+    }
+
+    [Fact]
     public void Restore_RestoresNestedFiles()
     {
         var game = NewGame();
