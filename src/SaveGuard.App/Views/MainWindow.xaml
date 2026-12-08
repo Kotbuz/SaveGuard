@@ -91,25 +91,25 @@
                     <Run Text="{Binding SelectedGame.SaveFolder, Mode=OneWay}" />
                 </TextBlock>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
                     <Button Content="▶ Играть" Command="{Binding LaunchGameCommand}"
-                            Padding="10,3" Margin="0,0,6,0" FontWeight="SemiBold" />
+                            Padding="10,3" Margin="0,0,6,6" FontWeight="SemiBold" />
                     <Button Content="■ Остановить" Command="{Binding StopGameCommand}"
-                            Padding="10,3" Margin="0,0,6,0" />
+                            Padding="10,3" Margin="0,0,6,6" />
                     <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,0" />
+                            Padding="10,3" Margin="0,0,6,6" />
                     <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,0" />
+                            Padding="10,3" Margin="0,0,6,6" />
                     <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}"
-                            Padding="10,3" Margin="0,0,6,0" />
+                            Padding="10,3" Margin="0,0,6,6" />
                     <Button Content="Восстановить" Command="{Binding RestoreBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,0" IsEnabled="{Binding HasSelectedBackup}"
+                            Padding="10,3" Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}"
                             FontWeight="SemiBold" />
                     <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
-                            Padding="10,3" Margin="0,0,6,0" IsEnabled="{Binding HasSelectedBackup}" />
+                            Padding="10,3" Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
                     <Button Content="Настройки" Command="{Binding OpenSettingsCommand}"
-                            Padding="10,3" />
-                </StackPanel>
+                            Padding="10,3" Margin="0,0,6,6" />
+                </WrapPanel>
 
                 <DockPanel Grid.Row="3">
                     <!-- Баннер: игра запущена, идут автобэкапы -->

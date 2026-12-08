@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:AppSettingsViewModel}"
         Title="Настройки SaveGuard"
-        Height="340" Width="460"
+        Height="380" Width="480"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -28,11 +28,17 @@
                       IsChecked="{Binding WatchModeEnabled}" Margin="0,0,0,10" />
 
             <TextBlock Text="Горячая клавиша быстрого бэкапа:" Margin="0,6,0,4" />
-            <TextBox Text="{Binding QuickBackupHotkey, UpdateSourceTrigger=PropertyChanged}"
-                     Width="200" HorizontalAlignment="Left"
-                     ToolTip="Например: Ctrl+Shift+F5. Пусто — клавиша отключена." />
-            <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
+            <StackPanel Orientation="Horizontal">
+                <Button Content="{Binding HotkeyButtonText}"
+                        Command="{Binding CaptureHotkeyCommand}"
+                        MinWidth="200" Padding="8,4" HorizontalContentAlignment="Center" />
+                <Button Content="Сбросить" Command="{Binding ResetHotkeyCommand}"
+                        Padding="8,4" Margin="8,0,0,0" />
+            </StackPanel>
+            <TextBlock Text="Нажмите кнопку и затем нужную клавишу (можно с дополнительной панели). Модификаторы — по желанию."
                        Foreground="Gray" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
+                       Foreground="Gray" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
