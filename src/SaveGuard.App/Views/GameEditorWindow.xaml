@@ -178,6 +178,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Период бэкапа (мин):"
@@ -194,10 +195,15 @@
                                  ToolTip="0 — без ограничения по количеству." />
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Хранить дней:"
-                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                                   VerticalAlignment="Center" Margin="0,0,8,8" />
                         <TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left"
                                  Text="{Binding MaxAgeDays, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,0,0,8"
                                  ToolTip="0 — без ограничения по возрасту." />
+
+                        <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                                  Content="Игра включена (делать бэкапы)"
+                                  IsChecked="{Binding Enabled}" Margin="0,4,0,0" />
                     </Grid>
                 </GroupBox>
             </StackPanel>

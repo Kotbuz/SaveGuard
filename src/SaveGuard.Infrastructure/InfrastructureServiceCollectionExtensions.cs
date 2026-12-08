@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Infrastructure.Archiving;
 using SaveGuard.Infrastructure.Config;
+using SaveGuard.Infrastructure.Processes;
 using SaveGuard.Infrastructure.Steam;
 
 namespace SaveGuard.Infrastructure;
@@ -13,7 +14,7 @@ public static class InfrastructureServiceCollectionExtensions
 {
     /// <summary>
     /// Добавляет реализации инфраструктурного слоя (пути, хранилище конфигурации,
-    /// сканер Steam, поиск исполняемых файлов, движок бэкапов).
+    /// сканер Steam, поиск исполняемых файлов, движок бэкапов, запуск игр, планировщик).
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
@@ -23,6 +24,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IExecutableFinder, ExecutableFinder>();
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IBackupHistoryService, BackupHistoryService>();
+        services.AddSingleton<IGameLauncher, GameLauncher>();
+        services.AddSingleton<IBackupScheduler, BackupScheduler>();
+        services.AddSingleton<IProcessWatcher, ProcessWatcher>();
         return services;
     }
 }

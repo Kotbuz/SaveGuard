@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IBackupService _backupService;
     private readonly IBackupHistoryService _historyService;
     private readonly IGameEditorViewModelFactory _editorFactory;
+    private readonly IGameLauncher _gameLauncher;
+    private readonly IBackupScheduler _scheduler;
+    private readonly IProcessWatcher _processWatcher;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainViewModel> _logger;
 
@@ -43,9 +47,21 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
+    /// <summary>Запущена ли сейчас какая-либо игра.</summary>
+    [ObservableProperty]
+    private bool _isGameRunning;
+
+    /// <summary>Имя запущенной игры (для индикатора).</summary>
+    [ObservableProperty]
+    private string _runningGameName = string.Empty;
+
     /// <summary>Текст «последнее действие».</summary>
     [ObservableProperty]
     private string _lastActionText = "Ещё не выполнялось";
+
+    /// <summary>Режим наблюдения за играми, запущенными вне SaveGuard.</summary>
+    [ObservableProperty]
+    private bool _watchModeEnabled;
 
     /// <summary>Список игр.</summary>
     public ObservableCollection<GameProfile> Games { get; } = new();
@@ -65,11 +81,20 @@ public sealed partial class MainViewModel : ObservableObject
             ? "Бэкапов пока нет"
             : $"Бэкапов: {Backups.Count} · {FormatSize(Backups.Sum(b => b.SizeBytes))}";
 
+    /// <summary>Можно ли запустить игру (выбрана игра, ничего не запущено).</summary>
+    public bool CanLaunchGame => SelectedGame is not null && !IsGameRunning;
+
+    /// <summary>Можно ли остановить игру.</summary>
+    public bool CanStopGame => IsGameRunning;
+
     public MainViewModel(
         IConfigStore configStore,
         IBackupService backupService,
         IBackupHistoryService historyService,
         IGameEditorViewModelFactory editorFactory,
+        IGameLauncher gameLauncher,
+        IBackupScheduler scheduler,
+        IProcessWatcher processWatcher,
         IDialogService dialogs,
         ILogger<MainViewModel> logger)
     {
@@ -77,11 +102,27 @@ public sealed partial class MainViewModel : ObservableObject
         _backupService = backupService;
         _historyService = historyService;
         _editorFactory = editorFactory;
+        _gameLauncher = gameLauncher;
+        _scheduler = scheduler;
+        _processWatcher = processWatcher;
         _dialogs = dialogs;
         _logger = logger;
 
         _settings = _configStore.Load();
+        _watchModeEnabled = _settings.WatchModeEnabled;
         LoadGames();
+
+        // Подписываемся на события запуска игры и планировщика.
+        _gameLauncher.GameStarted += OnGameStarted;
+        _gameLauncher.GameStopped += OnGameStopped;
+        _scheduler.BackupCreated += OnBackupCreated;
+        _scheduler.BackupSkipped += OnBackupSkipped;
+        _processWatcher.GameProcessDetected += OnGameStarted;
+        _processWatcher.GameProcessExited += OnGameStopped;
+
+        // Настраиваем режим наблюдения согласно настройкам.
+        _processWatcher.Configure(_settings.Games, _settings.WatchModeEnabled);
+
         _logger.LogDebug("MainViewModel создан, игр загружено: {Count}", Games.Count);
     }
 
@@ -97,6 +138,7 @@ public sealed partial class MainViewModel : ObservableObject
             _settings.Games.Add(game);
             SaveSettings();
             SelectedGame = game;
+            RefreshWatcher();
         }
     }
 
@@ -113,6 +155,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             SaveSettings();
             RefreshSelectedGame();
+            RefreshWatcher();
         }
     }
 
@@ -135,6 +178,32 @@ public sealed partial class MainViewModel : ObservableObject
         Games.Remove(SelectedGame);
         SaveSettings();
         SelectedGame = Games.FirstOrDefault();
+        RefreshWatcher();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLaunchGame))]
+    private void LaunchGame()
+    {
+        if (SelectedGame is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _gameLauncher.Start(SelectedGame);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось запустить игру");
+            _dialogs.ShowError($"Не удалось запустить игру:\n{ex.Message}");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStopGame))]
+    private void StopGame()
+    {
+        _gameLauncher.Stop();
     }
 
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
@@ -166,12 +235,14 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        var fileName = Path.GetFileName(SelectedBackup.ArchivePath);
+
         try
         {
             _historyService.Delete(SelectedBackup);
             RefreshHistory();
             StatusText = "Бэкап удалён";
-            LastActionText = $"Удалён бэкап: {Path.GetFileName(SelectedBackup.ArchivePath)}";
+            LastActionText = $"Удалён бэкап: {fileName}";
         }
         catch (Exception ex)
         {
@@ -201,6 +272,8 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedGameChanged(GameProfile? value)
     {
         OnPropertyChanged(nameof(HasSelectedGame));
+        OnPropertyChanged(nameof(CanLaunchGame));
+        LaunchGameCommand.NotifyCanExecuteChanged();
         CreateBackupCommand.NotifyCanExecuteChanged();
         CreateQuickBackupCommand.NotifyCanExecuteChanged();
         RefreshHistory();
@@ -208,6 +281,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedBackupChanged(BackupEntry? value) =>
         OnPropertyChanged(nameof(HasSelectedBackup));
+
+    partial void OnIsGameRunningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanLaunchGame));
+        OnPropertyChanged(nameof(CanStopGame));
+        LaunchGameCommand.NotifyCanExecuteChanged();
+        StopGameCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnWatchModeEnabledChanged(bool value)
+    {
+        _settings.WatchModeEnabled = value;
+        RefreshWatcher();
+        SaveSettings();
+    }
 
     private bool CanRunBackup() => SelectedGame is not null && !IsBusy;
 
@@ -251,10 +339,75 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private void OnGameStarted(object? sender, GameProfile game)
+    {
+        RunOnUi(() =>
+        {
+            IsGameRunning = true;
+            RunningGameName = game.Name;
+            StatusText = $"Игра запущена: {game.Name}";
+            LastActionText = $"Игра \"{game.Name}\" запущена, автобэкапы включены";
+
+            // Не перезапускаем планировщик, если он уже следит за этой же игрой
+            // (например, сработали и лаунчер, и наблюдатель).
+            if (game.Enabled && _scheduler.CurrentGame?.Id != game.Id)
+            {
+                _scheduler.Start(game);
+            }
+        });
+    }
+
+    private void OnGameStopped(object? sender, GameProfile game)
+    {
+        RunOnUi(() =>
+        {
+            _scheduler.Stop();
+            IsGameRunning = false;
+            RunningGameName = string.Empty;
+            StatusText = $"Игра завершена: {game.Name}";
+            LastActionText = $"Игра \"{game.Name}\" завершена, автобэкапы остановлены";
+            RefreshHistory();
+        });
+    }
+
+    private void OnBackupCreated(object? sender, BackupEntry entry)
+    {
+        RunOnUi(() =>
+        {
+            LastActionText = $"Автобэкап в {entry.CreatedUtc.ToLocalTime():HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
+            StatusText = "Автоматический бэкап создан";
+            RefreshHistory();
+        });
+    }
+
+    private void OnBackupSkipped(object? sender, GameProfile game)
+    {
+        RunOnUi(() =>
+        {
+            LastActionText = $"Сохранения не изменились — бэкап пропущен ({DateTime.Now:HH:mm:ss})";
+        });
+    }
+
+    private void RefreshWatcher() =>
+        _processWatcher.Configure(_settings.Games, _settings.WatchModeEnabled);
+
     private void UpdateCommandStates()
     {
         CreateBackupCommand.NotifyCanExecuteChanged();
         CreateQuickBackupCommand.NotifyCanExecuteChanged();
+    }
+
+    private static void RunOnUi(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            dispatcher.Invoke(action);
+        }
     }
 
     private void LoadGames()

@@ -40,12 +40,18 @@
             <DockPanel Grid.Column="0" Margin="12">
                 <TextBlock DockPanel.Dock="Top" Text="Игры" FontSize="16"
                            FontWeight="SemiBold" Margin="0,0,0,8" />
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                    <Button Content="Добавить" Command="{Binding AddGameCommand}" Padding="8,3" Margin="0,0,6,0" />
-                    <Button Content="Изменить" Command="{Binding EditGameCommand}" Padding="8,3" Margin="0,0,6,0"
-                            IsEnabled="{Binding HasSelectedGame}" />
-                    <Button Content="Удалить" Command="{Binding RemoveGameCommand}" Padding="8,3"
-                            IsEnabled="{Binding HasSelectedGame}" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <CheckBox Content="Режим наблюдения"
+                              IsChecked="{Binding WatchModeEnabled}"
+                              Margin="0,0,0,8"
+                              ToolTip="Ловить игру, даже если она запущена не через SaveGuard (например, из Steam)." />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Добавить" Command="{Binding AddGameCommand}" Padding="8,3" Margin="0,0,6,0" />
+                        <Button Content="Изменить" Command="{Binding EditGameCommand}" Padding="8,3" Margin="0,0,6,0"
+                                IsEnabled="{Binding HasSelectedGame}" />
+                        <Button Content="Удалить" Command="{Binding RemoveGameCommand}" Padding="8,3"
+                                IsEnabled="{Binding HasSelectedGame}" />
+                    </StackPanel>
                 </StackPanel>
                 <ListBox ItemsSource="{Binding Games}"
                          SelectedItem="{Binding SelectedGame}"
@@ -72,6 +78,10 @@
                 </TextBlock>
 
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="▶ Играть" Command="{Binding LaunchGameCommand}"
+                            Padding="10,3" Margin="0,0,6,0" FontWeight="SemiBold" />
+                    <Button Content="■ Остановить" Command="{Binding StopGameCommand}"
+                            Padding="10,3" Margin="0,0,6,0" />
                     <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}"
                             Padding="10,3" Margin="0,0,6,0" />
                     <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}"
@@ -83,6 +93,20 @@
                 </StackPanel>
 
                 <DockPanel Grid.Row="3">
+                    <!-- Баннер: игра запущена, идут автобэкапы -->
+                    <Border DockPanel.Dock="Top" Background="#E8F8EE" BorderBrush="#2ECC71"
+                            BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,8"
+                            Visibility="{Binding IsGameRunning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="10" Height="10" Fill="#2ECC71" VerticalAlignment="Center" />
+                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center">
+                                <Run Text="Игра запущена: " />
+                                <Run Text="{Binding RunningGameName, Mode=OneWay}" FontWeight="SemiBold" />
+                                <Run Text=" — автоматические бэкапы активны" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                         <TextBlock Text="{Binding BackupsSummary}" Foreground="Gray"
                                    VerticalAlignment="Center" />
