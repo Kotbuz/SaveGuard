@@ -23,6 +23,13 @@ public sealed class GameProfile
     /// <summary>Steam AppID, если игра из Steam (иначе null).</summary>
     public string? SteamAppId { get; set; }
 
+    /// <summary>
+    /// Запускать игру через Steam (<c>steam://rungameid/&lt;AppId&gt;</c>), а не напрямую exe.
+    /// Нужно играм, которые требуют инициализации Steamworks (иначе
+    /// «Steam must be running to play this game (SteamAPI_Init() failed)»).
+    /// </summary>
+    public bool LaunchViaSteam { get; set; }
+
     /// <summary>Единственная папка сохранений игры (только сейвы, без настроек).</summary>
     public string SaveFolder { get; set; } = string.Empty;
 

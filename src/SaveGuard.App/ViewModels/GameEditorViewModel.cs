@@ -65,6 +65,12 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private string? _selectedExecutable;
 
     [ObservableProperty]
+    private bool _launchViaSteam;
+
+    [ObservableProperty]
+    private string _steamAppId = string.Empty;
+
+    [ObservableProperty]
     private string _previewSummary = "Папка сохранений не выбрана";
 
     [ObservableProperty]
@@ -115,6 +121,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _maxBackups = game.MaxBackups;
         _maxAgeDays = game.MaxAgeDays;
         _enabled = game.Enabled;
+        _launchViaSteam = game.LaunchViaSteam;
+        _steamAppId = game.SteamAppId ?? string.Empty;
 
         if (!string.IsNullOrEmpty(_gameFolder))
         {
@@ -246,6 +254,14 @@ public sealed partial class GameEditorViewModel : ObservableObject
             return;
         }
 
+        if (LaunchViaSteam && string.IsNullOrWhiteSpace(SteamAppId))
+        {
+            _dialogs.ShowError(
+                "Для запуска через Steam укажите Steam AppID.\n" +
+                "Его можно выбрать, добавив игру из библиотеки Steam.");
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(SaveFolder))
         {
             _dialogs.ShowError("Укажите папку сохранений.");
@@ -293,6 +309,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _original.MaxBackups = Math.Max(0, MaxBackups);
         _original.MaxAgeDays = Math.Max(0, MaxAgeDays);
         _original.Enabled = Enabled;
+        _original.LaunchViaSteam = LaunchViaSteam;
+        _original.SteamAppId = string.IsNullOrWhiteSpace(SteamAppId) ? null : SteamAppId.Trim();
 
         Close(true);
     }
@@ -310,6 +328,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         Name = value.Name;
         GameFolder = value.InstallFolder;
         _original.SteamAppId = value.AppId;
+        SteamAppId = value.AppId;
+        LaunchViaSteam = true;
         RefreshExecutableCandidates();
     }
 

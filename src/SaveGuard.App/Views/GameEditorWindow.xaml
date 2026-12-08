@@ -61,6 +61,8 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Папка игры:"
@@ -81,6 +83,17 @@
                                   Margin="0,0,8,0" />
                         <Button Grid.Row="1" Grid.Column="2" Content="Обзор..."
                                 Command="{Binding BrowseExecutableCommand}" Padding="8,2" />
+
+                        <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                                  Content="Запускать через Steam (нужно играм с Steamworks)"
+                                  IsChecked="{Binding LaunchViaSteam}" Margin="0,8,0,0" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Steam AppID:"
+                                   VerticalAlignment="Center" Margin="0,8,8,0" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                                 Text="{Binding SteamAppId, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,8,0,0"
+                                 ToolTip="Заполняется автоматически при выборе игры из библиотеки Steam." />
                     </Grid>
                 </GroupBox>
 

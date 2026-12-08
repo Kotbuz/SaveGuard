@@ -91,19 +91,46 @@ public sealed class GameLauncher : IGameLauncher, IDisposable
             _absentSince = null;
             _startUtc = DateTime.UtcNow;
 
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = game.ExecutablePath,
-                Arguments = game.LaunchArguments ?? string.Empty,
-                WorkingDirectory = string.IsNullOrWhiteSpace(game.GameFolder)
-                    ? Path.GetDirectoryName(game.ExecutablePath) ?? string.Empty
-                    : game.GameFolder,
-                UseShellExecute = true,
-            };
+            var launchViaSteam = game.LaunchViaSteam &&
+                                 !string.IsNullOrWhiteSpace(game.SteamAppId);
 
             try
             {
-                _launched = Process.Start(startInfo);
+                if (launchViaSteam)
+                {
+                    // Запуск через Steam: корректно инициализирует Steamworks
+                    // (иначе «SteamAPI_Init() failed»). Отслеживание — по имени
+                    // процесса игры, как и при прямом запуске.
+                    var startInfo = new ProcessStartInfo
+                    {
+                        FileName = $"steam://rungameid/{game.SteamAppId}",
+                        UseShellExecute = true,
+                    };
+
+                    Process.Start(startInfo);
+                    _launched = null;
+
+                    _logger.LogInformation(
+                        "Игра {Game} запускается через Steam (AppID {AppId}, процесс {Process})",
+                        game.Name, game.SteamAppId, _processName);
+                }
+                else
+                {
+                    var startInfo = new ProcessStartInfo
+                    {
+                        FileName = game.ExecutablePath,
+                        Arguments = game.LaunchArguments ?? string.Empty,
+                        WorkingDirectory = string.IsNullOrWhiteSpace(game.GameFolder)
+                            ? Path.GetDirectoryName(game.ExecutablePath) ?? string.Empty
+                            : game.GameFolder,
+                        UseShellExecute = true,
+                    };
+
+                    _launched = Process.Start(startInfo);
+
+                    _logger.LogInformation(
+                        "Игра {Game} запускается (процесс {Process})", game.Name, _processName);
+                }
             }
             catch (Exception ex)
             {
@@ -112,9 +139,6 @@ public sealed class GameLauncher : IGameLauncher, IDisposable
                 throw new InvalidOperationException(
                     $"Не удалось запустить игру \"{game.Name}\": {ex.Message}", ex);
             }
-
-            _logger.LogInformation(
-                "Игра {Game} запускается (процесс {Process})", game.Name, _processName);
 
             _timer = new Timer(OnPoll, null, TimeSpan.Zero, PollInterval);
         }
