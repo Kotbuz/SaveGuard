@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using SaveGuard.App.Services;
 using SaveGuard.App.ViewModels;
 using SaveGuard.App.Views;
 
@@ -10,12 +11,21 @@ namespace SaveGuard.App;
 public static class AppServiceCollectionExtensions
 {
     /// <summary>
-    /// Добавляет ViewModel-и и окна приложения в DI-контейнер.
+    /// Добавляет ViewModel-и, сервисы и окна приложения в DI-контейнер.
     /// </summary>
     public static IServiceCollection AddApp(this IServiceCollection services)
     {
+        // Сервисы приложения.
+        services.AddSingleton<IDialogService, DialogService>();
+
+        // ViewModel-и и фабрики.
+        services.AddSingleton<IGameEditorViewModelFactory, GameEditorViewModelFactory>();
         services.AddSingleton<MainViewModel>();
+
+        // Окна.
         services.AddSingleton<MainWindow>();
+        services.AddTransient<GameEditorWindow>();
+
         return services;
     }
 }

@@ -22,6 +22,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISteamLibraryScanner, SteamLibraryScanner>();
         services.AddSingleton<IExecutableFinder, ExecutableFinder>();
         services.AddSingleton<IBackupService, BackupService>();
+        services.AddSingleton<IBackupHistoryService, BackupHistoryService>();
         return services;
     }
 }
