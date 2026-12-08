@@ -21,6 +21,12 @@ public interface IBackupScheduler
     event EventHandler<GameProfile>? BackupSkipped;
 
     /// <summary>
+    /// Событие: бэкап не создан из-за проверки корректности (например, резко
+    /// меньше обычного). Передаётся причина.
+    /// </summary>
+    event EventHandler<string>? BackupRejected;
+
+    /// <summary>
     /// Запускает периодические бэкапы для указанной игры.
     /// </summary>
     /// <param name="game">Профиль игры.</param>

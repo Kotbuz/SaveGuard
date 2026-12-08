@@ -81,6 +81,76 @@ public sealed class BackupSchedulerTests : IDisposable
         _backupService.CreatedCount.Should().BeGreaterThanOrEqualTo(1);
     }
 
+    [Fact]
+    public void ComputeRetryDelay_SmallFile_ReturnsMinimum()
+    {
+        var game = NewGame();
+        File.WriteAllText(Path.Combine(_savesFolder, "slot.sav"), "tiny");
+
+        var delay = BackupScheduler.ComputeRetryDelay(game);
+
+        delay.TotalSeconds.Should().Be(5);
+    }
+
+    [Fact]
+    public void ComputeRetryDelay_HugeFile_ReturnsMaximum()
+    {
+        var game = NewGame();
+        // Создаём «разреженный» файл большого размера без реальной записи данных.
+        using (var fs = new FileStream(Path.Combine(_savesFolder, "slot.sav"), FileMode.Create))
+        {
+            fs.SetLength(500L * 1024 * 1024); // 500 МБ
+        }
+
+        var delay = BackupScheduler.ComputeRetryDelay(game);
+
+        delay.TotalSeconds.Should().Be(15);
+    }
+
+    [Fact]
+    public void ComputeRetryDelay_MediumFile_ScalesWithSize()
+    {
+        var game = NewGame();
+        // 50 МБ → ~5 сек при 10 МБ/с, но зажимается минимумом 5 сек;
+        // берём 100 МБ → ~10 сек.
+        using (var fs = new FileStream(Path.Combine(_savesFolder, "slot.sav"), FileMode.Create))
+        {
+            fs.SetLength(100L * 1024 * 1024);
+        }
+
+        var delay = BackupScheduler.ComputeRetryDelay(game);
+
+        delay.TotalSeconds.Should().BeApproximately(10, 0.5);
+    }
+
+    [Fact]
+    public async Task Tick_WhenBackupRejected_RetriesAndSucceeds()
+    {
+        var game = NewGame();
+        game.BackupInterval = TimeSpan.FromMilliseconds(200);
+        File.WriteAllText(Path.Combine(_savesFolder, "slot.sav"), "v1");
+
+        // Первая попытка отклоняется, повторная — успешна.
+        _backupService.FailOnceWithValidation = true;
+
+        var created = 0;
+        var rejected = 0;
+        _scheduler.BackupCreated += (_, _) => Interlocked.Increment(ref created);
+        _scheduler.BackupRejected += (_, _) => Interlocked.Increment(ref rejected);
+
+        _scheduler.Start(game);
+
+        await Task.Delay(300);
+        File.WriteAllText(Path.Combine(_savesFolder, "slot.sav"), "v2-changed");
+
+        // Ждём повторную попытку (задержка минимум 5 секунд + запас).
+        await Task.Delay(7000);
+        _scheduler.Stop();
+
+        rejected.Should().BeGreaterThanOrEqualTo(1);
+        created.Should().BeGreaterThanOrEqualTo(1);
+    }
+
     private GameProfile NewGame() => new()
     {
         Name = "Test Game",
@@ -103,8 +173,19 @@ public sealed class BackupSchedulerTests : IDisposable
     {
         public int CreatedCount { get; private set; }
 
+        /// <summary>Первый вызов бросает исключение проверки, последующие успешны.</summary>
+        public bool FailOnceWithValidation { get; set; }
+
+        private bool _failed;
+
         public BackupEntry CreateBackup(GameProfile game, BackupReason reason)
         {
+            if (FailOnceWithValidation && !_failed)
+            {
+                _failed = true;
+                throw new SaveGuard.Core.BackupValidationException("Тестовое отклонение бэкапа.");
+            }
+
             CreatedCount++;
             return new BackupEntry
             {

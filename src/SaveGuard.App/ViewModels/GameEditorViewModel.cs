@@ -59,6 +59,12 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private bool _enabled = true;
 
     [ObservableProperty]
+    private bool _validateBackupSize = true;
+
+    [ObservableProperty]
+    private int _backupSizeTolerancePercent = 30;
+
+    [ObservableProperty]
     private SteamGame? _selectedSteamGame;
 
     [ObservableProperty]
@@ -121,6 +127,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _maxBackups = game.MaxBackups;
         _maxAgeDays = game.MaxAgeDays;
         _enabled = game.Enabled;
+        _validateBackupSize = game.ValidateBackupSize;
+        _backupSizeTolerancePercent = game.BackupSizeTolerancePercent;
         _launchViaSteam = game.LaunchViaSteam;
         _steamAppId = game.SteamAppId ?? string.Empty;
 
@@ -309,6 +317,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _original.MaxBackups = Math.Max(0, MaxBackups);
         _original.MaxAgeDays = Math.Max(0, MaxAgeDays);
         _original.Enabled = Enabled;
+        _original.ValidateBackupSize = ValidateBackupSize;
+        _original.BackupSizeTolerancePercent = Math.Clamp(BackupSizeTolerancePercent, 0, 99);
         _original.LaunchViaSteam = LaunchViaSteam;
         _original.SteamAppId = string.IsNullOrWhiteSpace(SteamAppId) ? null : SteamAppId.Trim();
 

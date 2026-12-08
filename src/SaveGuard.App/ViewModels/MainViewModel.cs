@@ -156,6 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
         _gameLauncher.GameStopped += OnGameStopped;
         _scheduler.BackupCreated += OnBackupCreated;
         _scheduler.BackupSkipped += OnBackupSkipped;
+        _scheduler.BackupRejected += OnBackupRejected;
         _processWatcher.GameProcessDetected += OnGameStarted;
         _processWatcher.GameProcessExited += OnGameStopped;
 
@@ -715,6 +716,21 @@ public sealed partial class MainViewModel : ObservableObject
         RunOnUi(() =>
         {
             LastActionText = $"Сохранения не изменились — бэкап пропущен ({DateTime.Now:HH:mm:ss})";
+        });
+    }
+
+    private void OnBackupRejected(object? sender, string message)
+    {
+        RunOnUi(() =>
+        {
+            StatusText = "Бэкап отклонён: размер подозрительно мал";
+            LastActionText = $"Бэкап отклонён ({DateTime.Now:HH:mm:ss})";
+
+            _notifications.Notify(
+                NotificationCategory.Error,
+                "SaveGuard — бэкап отклонён",
+                message,
+                force: true);
         });
     }
 

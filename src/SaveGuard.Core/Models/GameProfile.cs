@@ -59,4 +59,17 @@ public sealed class GameProfile
 
     /// <summary>Включён ли профиль (участвует ли в бэкапах).</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Проверять размер нового бэкапа: если он резко меньше среднего по прошлым
+    /// копиям — считать бэкап некорректным и не сохранять (по умолчанию включено).
+    /// </summary>
+    public bool ValidateBackupSize { get; set; } = true;
+
+    /// <summary>
+    /// Допустимое отклонение размера бэкапа от среднего, в процентах
+    /// (по умолчанию 30). Бэкап меньше среднего более чем на это значение
+    /// считается подозрительным.
+    /// </summary>
+    public int BackupSizeTolerancePercent { get; set; } = 30;
 }

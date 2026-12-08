@@ -142,6 +142,69 @@ public sealed class BackupServiceTests : IDisposable
         File.Exists(quick.ArchivePath).Should().BeTrue();
     }
 
+    [Fact]
+    public void CreateBackup_RejectsSuspiciouslySmallArchive()
+    {
+        var game = NewGame();
+        game.MaxBackups = 0;
+        game.MaxAgeDays = 0;
+        game.ValidateBackupSize = true;
+        game.BackupSizeTolerancePercent = 30;
+
+        // Несколько «нормальных» бэкапов крупного (плохо сжимаемого) файла.
+        File.WriteAllBytes(Path.Combine(_savesFolder, "slot1.sav"), RandomBytes(200_000));
+        _service.CreateBackup(game, BackupReason.Auto);
+        Thread.Sleep(1100); // гарантируем разное имя архива (точность до секунды)
+        _service.CreateBackup(game, BackupReason.Auto);
+
+        // Теперь файл внезапно почти пустой — размер резко упадёт.
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "tiny");
+
+        var act = () => _service.CreateBackup(game, BackupReason.Auto);
+
+        act.Should().Throw<SaveGuard.Core.BackupValidationException>();
+    }
+
+    [Fact]
+    public void CreateBackup_WithoutHistory_DoesNotReject()
+    {
+        var game = NewGame();
+        game.ValidateBackupSize = true;
+
+        // Первый бэкап сравнивать не с чем — он должен создаться.
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "tiny");
+
+        var entry = _service.CreateBackup(game, BackupReason.Auto);
+
+        File.Exists(entry.ArchivePath).Should().BeTrue();
+    }
+
+    [Fact]
+    public void CreateBackup_ValidationDisabled_AllowsSmallArchive()
+    {
+        var game = NewGame();
+        game.MaxBackups = 0;
+        game.MaxAgeDays = 0;
+        game.ValidateBackupSize = false;
+
+        File.WriteAllBytes(Path.Combine(_savesFolder, "slot1.sav"), RandomBytes(200_000));
+        _service.CreateBackup(game, BackupReason.Auto);
+        _service.CreateBackup(game, BackupReason.Auto);
+
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "tiny");
+
+        var entry = _service.CreateBackup(game, BackupReason.Auto);
+
+        File.Exists(entry.ArchivePath).Should().BeTrue();
+    }
+
+    private static byte[] RandomBytes(int count)
+    {
+        var buffer = new byte[count];
+        Random.Shared.NextBytes(buffer);
+        return buffer;
+    }
+
     private GameProfile NewGame() => new()
     {
         Name = "Test Game",

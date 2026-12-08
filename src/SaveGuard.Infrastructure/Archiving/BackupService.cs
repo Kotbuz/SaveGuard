@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Microsoft.Extensions.Logging;
+using SaveGuard.Core;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
@@ -10,6 +11,9 @@ namespace SaveGuard.Infrastructure.Archiving;
 /// </summary>
 public sealed class BackupService : IBackupService
 {
+    // Минимум прошлых бэкапов, чтобы доверять среднему размеру.
+    private const int MinSamplesForValidation = 2;
+
     private readonly IAppPaths _paths;
     private readonly ILogger<BackupService> _logger;
 
@@ -139,6 +143,23 @@ public sealed class BackupService : IBackupService
             }
         }
 
+        var tempSize = new FileInfo(tempPath).Length;
+
+        // Проверка адекватности: не создаём явно «битый» бэкап (резко меньше обычного).
+        if (!isQuick && game.ValidateBackupSize)
+        {
+            try
+            {
+                ValidateSize(game, tempSize);
+            }
+            catch
+            {
+                // Удаляем временный файл отклонённого бэкапа и пробрасываем ошибку.
+                TryDelete(tempPath);
+                throw;
+            }
+        }
+
         File.Move(tempPath, archivePath, overwrite: true);
 
         var size = new FileInfo(archivePath).Length;
@@ -157,6 +178,68 @@ public sealed class BackupService : IBackupService
         };
     }
 
+    /// <summary>
+    /// Проверяет, что размер нового архива не слишком мал по сравнению со средним
+    /// размером прошлых бэкапов игры. Бэкап меньше среднего более чем на
+    /// <see cref="GameProfile.BackupSizeTolerancePercent"/> процентов считается
+    /// некорректным (вероятно, сохранение ещё записывалось или выбран не тот файл).
+    /// </summary>
+    private void ValidateSize(GameProfile game, long newSize)
+    {
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+        if (!Directory.Exists(gameFolder))
+        {
+            return;
+        }
+
+        var sizes = Directory
+            .EnumerateFiles(gameFolder, "*.zip")
+            .Where(path => !BackupArchiveNaming.IsQuickArchive(Path.GetFileName(path)))
+            .Select(path => new FileInfo(path))
+            .Select(info => info.Length)
+            .Where(size => size > 0)
+            .ToList();
+
+        if (sizes.Count < MinSamplesForValidation)
+        {
+            // Недостаточно истории — проверять не с чем.
+            return;
+        }
+
+        var average = (long)sizes.Average();
+        var tolerance = Math.Max(0, game.BackupSizeTolerancePercent);
+        var threshold = average * (100 - tolerance) / 100;
+
+        if (newSize < threshold)
+        {
+            var percent = average > 0 ? (int)(100 - (newSize * 100 / average)) : 0;
+            _logger.LogWarning(
+                "Бэкап игры {Game} отклонён: размер {Size} байт меньше среднего {Average} " +
+                "на {Percent}% (порог {Tolerance}%)",
+                game.Name, newSize, average, percent, tolerance);
+
+            throw new BackupValidationException(
+                $"Бэкап выглядит некорректным: размер {FormatSize(newSize)} " +
+                $"намного меньше обычного (в среднем {FormatSize(average)}, " +
+                $"на {percent}% меньше). Похоже, сохранение ещё записывается или " +
+                $"выбран не тот файл. Бэкап не создан.");
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        string[] units = { "Б", "КБ", "МБ", "ГБ" };
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+
+        return $"{size:0.#} {units[unit]}";
+    }
+
     private static void AddFileToArchive(ZipArchive archive, string saveFolder, string filePath)
     {
         var relative = Path.GetRelativePath(saveFolder, filePath);
@@ -168,5 +251,20 @@ public sealed class BackupService : IBackupService
             filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var destination = entry.Open();
         source.CopyTo(destination);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception)
+        {
+            // Не критично: временный файл может остаться.
+        }
     }
 }

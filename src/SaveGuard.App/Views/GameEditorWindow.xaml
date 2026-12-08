@@ -194,6 +194,8 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Период бэкапа (мин):"
@@ -217,8 +219,21 @@
                                  ToolTip="0 — без ограничения по возрасту." />
 
                         <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2"
+                                  Content="Проверять размер бэкапа (отклонять подозрительно маленькие)"
+                                  IsChecked="{Binding ValidateBackupSize}" Margin="0,4,0,0"
+                                  ToolTip="Если новая копия резко меньше обычной — не сохранять её." />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Допуск (%):"
+                                   VerticalAlignment="Center" Margin="0,8,8,0" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left"
+                                 Text="{Binding BackupSizeTolerancePercent, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,8,0,0"
+                                 IsEnabled="{Binding ValidateBackupSize}"
+                                 ToolTip="Насколько новый бэкап может быть меньше среднего, прежде чем будет отклонён. По умолчанию 30%." />
+
+                        <CheckBox Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
                                   Content="Игра включена (делать бэкапы)"
-                                  IsChecked="{Binding Enabled}" Margin="0,4,0,0" />
+                                  IsChecked="{Binding Enabled}" Margin="0,8,0,0" />
                     </Grid>
                 </GroupBox>
             </StackPanel>
