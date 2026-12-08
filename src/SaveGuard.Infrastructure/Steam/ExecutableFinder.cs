@@ -13,6 +13,7 @@ public sealed class ExecutableFinder : IExecutableFinder
         "vcredist", "vc_redist", "redist", "directx", "dxsetup", "dxwebsetup",
         "dotnet", "netfx", "setup", "install", "uninstall", "unins",
         "crashhandler", "crashreport", "crashpad", "crashreportclient",
+        "crashsender", "werfault", "sndrpt", "bugsplat",
         "unitycrashhandler", "ue4prereqsetup", "ue5prereqsetup", "prereq",
         "easyanticheat", "eaclauncher", "beservice", "battleye", "beclient",
         "steamerrorreporter", "activation", "support", "cleanup",
@@ -94,9 +95,9 @@ public sealed class ExecutableFinder : IExecutableFinder
         score -= depth * 5;
 
         // Имя совпадает с названием папки игры — сильный признак.
-        var gameFolderName = Path.GetFileName(gameFolder.TrimEnd(Path.DirectorySeparatorChar));
+        var gameFolderName = NormalizeName(Path.GetFileName(gameFolder.TrimEnd(Path.DirectorySeparatorChar)));
         if (!string.IsNullOrEmpty(gameFolderName) &&
-            fileName.Contains(gameFolderName, StringComparison.OrdinalIgnoreCase))
+            NormalizeName(fileName).Contains(gameFolderName, StringComparison.OrdinalIgnoreCase))
         {
             score += 30;
         }
@@ -111,5 +112,16 @@ public sealed class ExecutableFinder : IExecutableFinder
         }
 
         return score;
+    }
+
+    /// <summary>
+    /// Убирает пробелы, подчёркивания, дефисы и точки, чтобы «Scrap Mechanic»
+    /// и «ScrapMechanic» считались совпадающими.
+    /// </summary>
+    private static string NormalizeName(string value)
+    {
+        return new string(value
+            .Where(c => !char.IsWhiteSpace(c) && c is not ('_' or '-' or '.'))
+            .ToArray());
     }
 }

@@ -77,6 +77,41 @@ public sealed class ExecutableFinderTests : IDisposable
         candidates.Should().BeEmpty();
     }
 
+    [Fact]
+    public void FindCandidates_ExcludesBugSplatReporter()
+    {
+        // Arrange — Scrap Mechanic: краш-репортер BugSplat (BsSndRpt64.exe)
+        // лежит рядом с игрой и раньше попадал в кандидаты.
+        var gameFolder = Path.Combine(_tempRoot, "Scrap Mechanic");
+        Directory.CreateDirectory(gameFolder);
+        Touch(Path.Combine(gameFolder, "ScrapMechanic.exe"));
+        Touch(Path.Combine(gameFolder, "BsSndRpt64.exe"));
+
+        // Act
+        var candidates = _finder.FindCandidates(gameFolder);
+
+        // Assert
+        candidates.Should().ContainSingle();
+        Path.GetFileName(candidates[0]).Should().Be("ScrapMechanic.exe");
+    }
+
+    [Fact]
+    public void FindCandidates_RanksGameExeFirstWhenFolderNameHasSpaces()
+    {
+        // Arrange — имя папки с пробелом, exe без пробела; плюс мусорный exe
+        // с алфавитно «меньшим» именем, который раньше оказывался первым.
+        var gameFolder = Path.Combine(_tempRoot, "Scrap Mechanic");
+        Directory.CreateDirectory(gameFolder);
+        Touch(Path.Combine(gameFolder, "ScrapMechanic.exe"));
+        Touch(Path.Combine(gameFolder, "AAAHelper.exe"));
+
+        // Act
+        var candidates = _finder.FindCandidates(gameFolder);
+
+        // Assert
+        Path.GetFileName(candidates[0]).Should().Be("ScrapMechanic.exe");
+    }
+
     private static void Touch(string path) => File.WriteAllText(path, string.Empty);
 
     public void Dispose()
