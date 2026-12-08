@@ -18,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IConfigStore _configStore;
     private readonly IBackupService _backupService;
     private readonly IBackupHistoryService _historyService;
+    private readonly IRestoreService _restoreService;
     private readonly IGameEditorViewModelFactory _editorFactory;
     private readonly IGameLauncher _gameLauncher;
     private readonly IBackupScheduler _scheduler;
@@ -94,6 +95,7 @@ public sealed partial class MainViewModel : ObservableObject
         IConfigStore configStore,
         IBackupService backupService,
         IBackupHistoryService historyService,
+        IRestoreService restoreService,
         IGameEditorViewModelFactory editorFactory,
         IGameLauncher gameLauncher,
         IBackupScheduler scheduler,
@@ -104,6 +106,7 @@ public sealed partial class MainViewModel : ObservableObject
         _configStore = configStore;
         _backupService = backupService;
         _historyService = historyService;
+        _restoreService = restoreService;
         _editorFactory = editorFactory;
         _gameLauncher = gameLauncher;
         _scheduler = scheduler;
@@ -255,6 +258,82 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _logger.LogError(ex, "Ошибка удаления бэкапа");
             _dialogs.ShowError($"Не удалось удалить бэкап:\n{ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task RestoreBackupAsync()
+    {
+        if (SelectedGame is null || SelectedBackup is null)
+        {
+            return;
+        }
+
+        // Восстановление требует закрытой игры: иначе перезапишем занятые файлы.
+        if (IsGameRunning)
+        {
+            _dialogs.ShowError(
+                "Игра запущена. Закройте игру перед восстановлением сохранений.");
+            return;
+        }
+
+        var entry = SelectedBackup;
+        var when = entry.CreatedUtc.ToLocalTime().ToString("g");
+
+        if (!_dialogs.Confirm(
+                $"Восстановить сохранения из бэкапа от {when}?\n\n" +
+                "Текущие сохранения будут сохранены отдельным страховочным бэкапом."))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        IsActive = true;
+        StatusText = "Восстановление...";
+        UpdateCommandStates();
+
+        try
+        {
+            var result = await Task.Run(
+                () => _restoreService.Restore(SelectedGame, entry, createSafetyBackup: true));
+
+            if (result.Success)
+            {
+                StatusText = result.Message;
+                LastActionText = $"Восстановлено из {when} · файлов: {result.RestoredFileCount}";
+                RefreshHistory();
+
+                if (result.PreRestoreBackup is not null)
+                {
+                    _dialogs.ShowInfo(
+                        $"{result.Message}\n\n" +
+                        "Текущее состояние сохранено как страховочный бэкап — " +
+                        "при необходимости можно откатиться к нему.");
+                }
+                else
+                {
+                    _dialogs.ShowInfo(result.Message);
+                }
+            }
+            else
+            {
+                StatusText = "Восстановление не удалось";
+                LastActionText = "Ошибка восстановления";
+                _dialogs.ShowError(result.Message);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка восстановления");
+            _dialogs.ShowError($"Не удалось восстановить сохранения:\n{ex.Message}");
+            StatusText = "Ошибка восстановления";
+            LastActionText = "Ошибка восстановления";
+        }
+        finally
+        {
+            IsBusy = false;
+            IsActive = false;
+            UpdateCommandStates();
         }
     }
 

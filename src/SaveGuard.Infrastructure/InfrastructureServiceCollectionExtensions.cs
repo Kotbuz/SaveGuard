@@ -24,6 +24,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IExecutableFinder, ExecutableFinder>();
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IBackupHistoryService, BackupHistoryService>();
+        services.AddSingleton<IRestoreService, RestoreService>();
         services.AddSingleton<IGameLauncher, GameLauncher>();
         services.AddSingleton<IBackupScheduler, BackupScheduler>();
         services.AddSingleton<IProcessWatcher, ProcessWatcher>();

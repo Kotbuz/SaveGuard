@@ -88,6 +88,9 @@
                             Padding="10,3" Margin="0,0,6,0" />
                     <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}"
                             Padding="10,3" Margin="0,0,6,0" />
+                    <Button Content="Восстановить" Command="{Binding RestoreBackupCommand}"
+                            Padding="10,3" Margin="0,0,6,0" IsEnabled="{Binding HasSelectedBackup}"
+                            FontWeight="SemiBold" />
                     <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
                             Padding="10,3" IsEnabled="{Binding HasSelectedBackup}" />
                 </StackPanel>
