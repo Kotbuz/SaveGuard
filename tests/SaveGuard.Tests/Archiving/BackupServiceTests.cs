@@ -1,0 +1,157 @@
+using System.IO.Compression;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using SaveGuard.Core.Models;
+using SaveGuard.Infrastructure.Archiving;
+using SaveGuard.Infrastructure.Config;
+using Xunit;
+
+namespace SaveGuard.Tests.Archiving;
+
+public sealed class BackupServiceTests : IDisposable
+{
+    private readonly string _tempRoot;
+    private readonly string _savesFolder;
+    private readonly AppPaths _paths;
+    private readonly BackupService _service;
+
+    public BackupServiceTests()
+    {
+        _tempRoot = Path.Combine(Path.GetTempPath(), "SaveGuardBackupTests", Guid.NewGuid().ToString("N"));
+        _savesFolder = Path.Combine(_tempRoot, "saves");
+        Directory.CreateDirectory(_savesFolder);
+
+        _paths = new AppPaths(Path.Combine(_tempRoot, "appdata"));
+        _paths.EnsureCreated();
+        _service = new BackupService(_paths, NullLogger<BackupService>.Instance);
+    }
+
+    [Fact]
+    public void CreateBackup_ArchivesAllFilesRecursively()
+    {
+        var game = NewGame();
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "save-one");
+        Directory.CreateDirectory(Path.Combine(_savesFolder, "profile"));
+        File.WriteAllText(Path.Combine(_savesFolder, "profile", "config.dat"), "cfg");
+
+        var entry = _service.CreateBackup(game, BackupReason.Auto);
+
+        File.Exists(entry.ArchivePath).Should().BeTrue();
+        entry.SizeBytes.Should().BeGreaterThan(0);
+        entry.IsQuick.Should().BeFalse();
+
+        using var archive = ZipFile.OpenRead(entry.ArchivePath);
+        archive.Entries.Select(e => e.FullName)
+            .Should().BeEquivalentTo("slot1.sav", "profile/config.dat");
+    }
+
+    [Fact]
+    public void CreateBackup_WithFileFilter_OnlyIncludesMatchingFiles()
+    {
+        var game = NewGame();
+        game.FileFilter = "*.sav";
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "save-one");
+        File.WriteAllText(Path.Combine(_savesFolder, "settings.ini"), "not a save");
+
+        var entry = _service.CreateBackup(game, BackupReason.Manual);
+
+        using var archive = ZipFile.OpenRead(entry.ArchivePath);
+        archive.Entries.Select(e => e.FullName).Should().ContainSingle().Which.Should().Be("slot1.sav");
+    }
+
+    [Fact]
+    public void CreateBackup_NoFiles_Throws()
+    {
+        var game = NewGame();
+
+        var act = () => _service.CreateBackup(game, BackupReason.Auto);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void CreateQuickBackup_OverwritesPreviousQuickFile()
+    {
+        var game = NewGame();
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "v1");
+
+        var first = _service.CreateQuickBackup(game);
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "v2-longer-content");
+        var second = _service.CreateQuickBackup(game);
+
+        first.ArchivePath.Should().Be(second.ArchivePath);
+        Path.GetFileName(second.ArchivePath).Should().Be("quick.zip");
+        second.IsQuick.Should().BeTrue();
+
+        using var archive = ZipFile.OpenRead(second.ArchivePath);
+        using var reader = new StreamReader(archive.GetEntry("slot1.sav")!.Open());
+        reader.ReadToEnd().Should().Be("v2-longer-content");
+    }
+
+    [Fact]
+    public void ApplyRetention_RemovesArchivesBeyondMaxCount()
+    {
+        var game = NewGame();
+        game.MaxBackups = 2;
+        game.MaxAgeDays = 0;
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "data");
+
+        for (var i = 0; i < 4; i++)
+        {
+            _service.CreateBackup(game, BackupReason.Auto);
+            Thread.Sleep(1100); // гарантируем разное время записи файлов
+        }
+
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+        Directory.EnumerateFiles(gameFolder, "*.zip").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void ApplyRetention_RemovesArchivesOlderThanMaxAge()
+    {
+        var game = NewGame();
+        game.MaxBackups = 0;
+        game.MaxAgeDays = 7;
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "data");
+
+        var oldEntry = _service.CreateBackup(game, BackupReason.Auto);
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+
+        // Состариваем архив на 30 дней.
+        File.SetLastWriteTimeUtc(oldEntry.ArchivePath, DateTime.UtcNow.AddDays(-30));
+
+        _service.ApplyRetention(game);
+
+        File.Exists(oldEntry.ArchivePath).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ApplyRetention_DoesNotTouchQuickArchive()
+    {
+        var game = NewGame();
+        game.MaxBackups = 1;
+        game.MaxAgeDays = 1;
+        File.WriteAllText(Path.Combine(_savesFolder, "slot1.sav"), "data");
+
+        var quick = _service.CreateQuickBackup(game);
+        File.SetLastWriteTimeUtc(quick.ArchivePath, DateTime.UtcNow.AddDays(-100));
+
+        _service.ApplyRetention(game);
+
+        File.Exists(quick.ArchivePath).Should().BeTrue();
+    }
+
+    private GameProfile NewGame() => new()
+    {
+        Name = "Test Game",
+        SaveFolder = _savesFolder,
+    };
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempRoot))
+        {
+            Directory.Delete(_tempRoot, recursive: true);
+        }
+    }
+}

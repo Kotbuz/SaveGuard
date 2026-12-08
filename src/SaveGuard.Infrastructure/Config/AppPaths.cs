@@ -35,6 +35,9 @@ public sealed class AppPaths : IAppPaths
 
     public string ConfigFilePath { get; }
 
+    public string GetGameBackupsFolder(Guid gameProfileId) =>
+        Path.Combine(BackupsFolder, gameProfileId.ToString("N"));
+
     public void EnsureCreated()
     {
         Directory.CreateDirectory(RootFolder);

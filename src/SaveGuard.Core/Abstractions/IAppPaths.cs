@@ -17,6 +17,10 @@ public interface IAppPaths
     /// <summary>Путь к файлу конфигурации config.json.</summary>
     string ConfigFilePath { get; }
 
+    /// <summary>Папка с архивами бэкапов конкретной игры.</summary>
+    /// <param name="gameProfileId">Идентификатор профиля игры.</param>
+    string GetGameBackupsFolder(Guid gameProfileId);
+
     /// <summary>Создаёт все необходимые папки, если они отсутствуют.</summary>
     void EnsureCreated();
 }

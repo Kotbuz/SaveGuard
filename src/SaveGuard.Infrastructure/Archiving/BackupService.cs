@@ -1,0 +1,169 @@
+using System.IO.Compression;
+using Microsoft.Extensions.Logging;
+using SaveGuard.Core.Abstractions;
+using SaveGuard.Core.Models;
+
+namespace SaveGuard.Infrastructure.Archiving;
+
+/// <summary>
+/// Движок резервного копирования сохранений: создание ZIP-архивов, ротация и быстрый бэкап.
+/// </summary>
+public sealed class BackupService : IBackupService
+{
+    private readonly IAppPaths _paths;
+    private readonly ILogger<BackupService> _logger;
+
+    public BackupService(IAppPaths paths, ILogger<BackupService> logger)
+    {
+        _paths = paths;
+        _logger = logger;
+    }
+
+    public BackupEntry CreateBackup(GameProfile game, BackupReason reason)
+    {
+        var createdUtc = DateTime.UtcNow;
+        var fileName = BackupArchiveNaming.BuildArchiveFileName(createdUtc, reason);
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+        Directory.CreateDirectory(gameFolder);
+        var archivePath = Path.Combine(gameFolder, fileName);
+
+        var entry = CreateArchive(game, archivePath, createdUtc, reason, isQuick: false);
+
+        // Сразу применяем ротацию к обычным бэкапам.
+        ApplyRetention(game);
+
+        return entry;
+    }
+
+    public BackupEntry CreateQuickBackup(GameProfile game)
+    {
+        var createdUtc = DateTime.UtcNow;
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+        Directory.CreateDirectory(gameFolder);
+        var archivePath = Path.Combine(gameFolder, BackupArchiveNaming.QuickArchiveFileName);
+
+        // Быстрый бэкап перезаписывается — удаляем предыдущий файл.
+        if (File.Exists(archivePath))
+        {
+            try
+            {
+                File.Delete(archivePath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось удалить предыдущий quick.zip для игры {Game}", game.Name);
+            }
+        }
+
+        return CreateArchive(game, archivePath, createdUtc, BackupReason.Quick, isQuick: true);
+    }
+
+    public void ApplyRetention(GameProfile game)
+    {
+        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
+        if (!Directory.Exists(gameFolder))
+        {
+            return;
+        }
+
+        var archives = Directory
+            .EnumerateFiles(gameFolder, "*.zip")
+            .Where(path => !BackupArchiveNaming.IsQuickArchive(Path.GetFileName(path)))
+            .Select(path => new FileInfo(path))
+            .OrderByDescending(info => info.LastWriteTimeUtc)
+            .ToList();
+
+        var toDelete = new List<FileInfo>();
+
+        // Лимит по возрасту.
+        if (game.MaxAgeDays > 0)
+        {
+            var cutoff = DateTime.UtcNow.AddDays(-game.MaxAgeDays);
+            toDelete.AddRange(archives.Where(info => info.LastWriteTimeUtc < cutoff));
+        }
+
+        // Лимит по количеству (считаем после удаления по возрасту).
+        if (game.MaxBackups > 0)
+        {
+            var remaining = archives.Except(toDelete).ToList();
+            if (remaining.Count > game.MaxBackups)
+            {
+                toDelete.AddRange(remaining.Skip(game.MaxBackups));
+            }
+        }
+
+        foreach (var info in toDelete.Distinct())
+        {
+            try
+            {
+                info.Delete();
+                _logger.LogDebug("Удалён старый бэкап {File}", info.Name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось удалить старый бэкап {File}", info.Name);
+            }
+        }
+    }
+
+    private BackupEntry CreateArchive(
+        GameProfile game,
+        string archivePath,
+        DateTime createdUtc,
+        BackupReason reason,
+        bool isQuick)
+    {
+        var files = SaveFileCollector.CollectFiles(game);
+        if (files.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"Нет файлов сохранений для игры \"{game.Name}\" (папка: {game.SaveFolder}).");
+        }
+
+        // Пишем во временный файл, затем атомарно заменяем целевой архив.
+        var tempPath = archivePath + ".tmp";
+        if (File.Exists(tempPath))
+        {
+            File.Delete(tempPath);
+        }
+
+        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            foreach (var file in files)
+            {
+                AddFileToArchive(archive, game.SaveFolder, file);
+            }
+        }
+
+        File.Move(tempPath, archivePath, overwrite: true);
+
+        var size = new FileInfo(archivePath).Length;
+        _logger.LogInformation(
+            "Создан бэкап {File} для игры {Game} ({Count} файлов, {Size} байт)",
+            Path.GetFileName(archivePath), game.Name, files.Count, size);
+
+        return new BackupEntry
+        {
+            GameProfileId = game.Id,
+            CreatedUtc = createdUtc,
+            ArchivePath = archivePath,
+            SizeBytes = size,
+            Reason = reason,
+            IsQuick = isQuick,
+        };
+    }
+
+    private static void AddFileToArchive(ZipArchive archive, string saveFolder, string filePath)
+    {
+        var relative = Path.GetRelativePath(saveFolder, filePath);
+        var entryName = relative.Replace(Path.DirectorySeparatorChar, '/');
+        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+
+        // Открываем с общим доступом на чтение: игра может держать файл открытым.
+        using var source = new FileStream(
+            filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var destination = entry.Open();
+        source.CopyTo(destination);
+    }
+}
