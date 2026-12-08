@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$publishDir = Join-Path $root "src/SaveGuard.App/bin/Release/net8.0-windows/win-x64/publish"
+$publishDir = Join-Path $root "src/SaveGuard.App/bin/Release/net8.0-windows10.0.17763.0/win-x64/publish"
 $exe = Join-Path $publishDir "SaveGuard.App.exe"
 
 Write-Host ""

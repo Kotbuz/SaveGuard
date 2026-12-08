@@ -23,6 +23,27 @@ public sealed class AppSettings
     /// <summary>Свёртывать окно в трей вместо закрытия.</summary>
     public bool MinimizeToTray { get; set; } = true;
 
+    /// <summary>
+    /// Показывать системные уведомления Windows (мастер-переключатель).
+    /// По умолчанию включено.
+    /// </summary>
+    public bool NotificationsEnabled { get; set; } = true;
+
+    /// <summary>Уведомление при автоматическом бэкапе.</summary>
+    public bool NotifyAutoBackup { get; set; } = true;
+
+    /// <summary>Уведомление при быстром сохранении.</summary>
+    public bool NotifyQuickBackup { get; set; } = true;
+
+    /// <summary>Уведомление об ошибках (бэкап/восстановление).</summary>
+    public bool NotifyErrors { get; set; } = true;
+
+    /// <summary>Уведомление о восстановлении сохранений.</summary>
+    public bool NotifyRestore { get; set; } = true;
+
+    /// <summary>Уведомление о запуске и остановке игры.</summary>
+    public bool NotifyGameLifecycle { get; set; } = true;
+
     /// <summary>Глобальная горячая клавиша быстрого бэкапа (например, "Ctrl+Shift+F5").</summary>
     public string? QuickBackupHotkey { get; set; }
 

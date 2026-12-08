@@ -13,6 +13,7 @@ namespace SaveGuard.App.ViewModels;
 public sealed partial class AppSettingsViewModel : ObservableObject
 {
     private readonly IStartupService _startupService;
+    private readonly INotificationService _notifications;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
     [ObservableProperty]
@@ -23,6 +24,24 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _minimizeToTray = true;
+
+    [ObservableProperty]
+    private bool _notificationsEnabled = true;
+
+    [ObservableProperty]
+    private bool _notifyAutoBackup = true;
+
+    [ObservableProperty]
+    private bool _notifyQuickBackup = true;
+
+    [ObservableProperty]
+    private bool _notifyErrors = true;
+
+    [ObservableProperty]
+    private bool _notifyRestore = true;
+
+    [ObservableProperty]
+    private bool _notifyGameLifecycle = true;
 
     [ObservableProperty]
     private string _quickBackupHotkey = string.Empty;
@@ -40,13 +59,21 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     public AppSettingsViewModel(
         AppSettings settings,
         IStartupService startupService,
+        INotificationService notifications,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
+        _notifications = notifications;
         _logger = logger;
 
         _watchModeEnabled = settings.WatchModeEnabled;
         _minimizeToTray = settings.MinimizeToTray;
+        _notificationsEnabled = settings.NotificationsEnabled;
+        _notifyAutoBackup = settings.NotifyAutoBackup;
+        _notifyQuickBackup = settings.NotifyQuickBackup;
+        _notifyErrors = settings.NotifyErrors;
+        _notifyRestore = settings.NotifyRestore;
+        _notifyGameLifecycle = settings.NotifyGameLifecycle;
         _quickBackupHotkey = settings.QuickBackupHotkey ?? string.Empty;
 
         // Текущее состояние автозапуска берём из реестра (источник истины).
@@ -86,6 +113,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     /// <summary>Отменить ожидание (например, по Escape).</summary>
     public void CancelCapture() => IsCapturingHotkey = false;
+
+    /// <summary>Показать тестовое системное уведомление.</summary>
+    [RelayCommand]
+    private void TestNotification() => _notifications.ShowTest();
 
     partial void OnQuickBackupHotkeyChanged(string value) =>
         OnPropertyChanged(nameof(HotkeyButtonText));

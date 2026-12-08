@@ -25,6 +25,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IGameLauncher _gameLauncher;
     private readonly IBackupScheduler _scheduler;
     private readonly IProcessWatcher _processWatcher;
+    private readonly ITrayService _trayService;
+    private readonly INotificationService _notifications;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainViewModel> _logger;
 
@@ -113,6 +115,8 @@ public sealed partial class MainViewModel : ObservableObject
         IGameLauncher gameLauncher,
         IBackupScheduler scheduler,
         IProcessWatcher processWatcher,
+        ITrayService trayService,
+        INotificationService notifications,
         IDialogService dialogs,
         ILogger<MainViewModel> logger)
     {
@@ -126,6 +130,8 @@ public sealed partial class MainViewModel : ObservableObject
         _gameLauncher = gameLauncher;
         _scheduler = scheduler;
         _processWatcher = processWatcher;
+        _trayService = trayService;
+        _notifications = notifications;
         _dialogs = dialogs;
         _logger = logger;
 
@@ -159,6 +165,12 @@ public sealed partial class MainViewModel : ObservableObject
         // Применяем настройки.
         _settings.WatchModeEnabled = viewModel.WatchModeEnabled;
         _settings.MinimizeToTray = viewModel.MinimizeToTray;
+        _settings.NotificationsEnabled = viewModel.NotificationsEnabled;
+        _settings.NotifyAutoBackup = viewModel.NotifyAutoBackup;
+        _settings.NotifyQuickBackup = viewModel.NotifyQuickBackup;
+        _settings.NotifyErrors = viewModel.NotifyErrors;
+        _settings.NotifyRestore = viewModel.NotifyRestore;
+        _settings.NotifyGameLifecycle = viewModel.NotifyGameLifecycle;
         _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
             ? null
             : viewModel.QuickBackupHotkey.Trim();
@@ -280,7 +292,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await RunBackupAsync(
             () => _backupService.CreateQuickBackup(SelectedGame!),
-            "Быстрый бэкап создан");
+            "Быстрый бэкап создан",
+            NotificationCategory.QuickBackup);
     }
 
     /// <summary>
@@ -298,7 +311,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         await RunBackupAsync(
             () => _backupService.CreateQuickBackup(game),
-            "Быстрый бэкап создан");
+            "Быстрый бэкап создан",
+            NotificationCategory.QuickBackup);
     }
 
     [RelayCommand]
@@ -379,6 +393,11 @@ public sealed partial class MainViewModel : ObservableObject
                 LastActionText = $"Восстановлено из {when} · файлов: {result.RestoredFileCount}";
                 RefreshHistory();
 
+                _notifications.Notify(
+                    NotificationCategory.Restore,
+                    "SaveGuard — восстановление",
+                    $"Восстановлено из бэкапа {when} · файлов: {result.RestoredFileCount}.");
+
                 if (result.PreRestoreBackup is not null)
                 {
                     _dialogs.ShowInfo(
@@ -402,10 +421,20 @@ public sealed partial class MainViewModel : ObservableObject
                     _dialogs.ShowError(
                         "Не удалось восстановить сохранения — файлы заняты.\n\n" +
                         "Закройте игру полностью и повторите восстановление.");
+                    _notifications.Notify(
+                        NotificationCategory.Error,
+                        "SaveGuard — восстановление не удалось",
+                        "Файлы сохранений заняты. Закройте игру и повторите.",
+                        force: true);
                 }
                 else
                 {
                     _dialogs.ShowError(result.Message);
+                    _notifications.Notify(
+                        NotificationCategory.Error,
+                        "SaveGuard — восстановление не удалось",
+                        result.Message,
+                        force: true);
                 }
             }
         }
@@ -415,6 +444,11 @@ public sealed partial class MainViewModel : ObservableObject
             _dialogs.ShowError($"Не удалось восстановить сохранения:\n{ex.Message}");
             StatusText = "Ошибка восстановления";
             LastActionText = "Ошибка восстановления";
+            _notifications.Notify(
+                NotificationCategory.Error,
+                "SaveGuard — ошибка восстановления",
+                ex.Message,
+                force: true);
         }
         finally
         {
@@ -472,7 +506,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanRunBackup() => SelectedGame is not null && !IsBusy;
 
-    private async Task RunBackupAsync(Func<BackupEntry> action, string successMessage)
+    private async Task RunBackupAsync(
+        Func<BackupEntry> action,
+        string successMessage,
+        NotificationCategory? successCategory = null)
     {
         IsBusy = true;
         IsActive = true;
@@ -489,6 +526,15 @@ public sealed partial class MainViewModel : ObservableObject
 
             StatusText = $"{successMessage}: {Path.GetFileName(entry.ArchivePath)} ({FormatSize(entry.SizeBytes)})";
             LastActionText = $"{successMessage} в {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
+
+            if (successCategory is { } category)
+            {
+                var gameName = _runningGame?.Name ?? SelectedGame?.Name ?? "Игра";
+                _notifications.Notify(
+                    category,
+                    "SaveGuard — быстрое сохранение",
+                    $"{gameName}: {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}");
+            }
         }
         catch (InvalidOperationException ex)
         {
@@ -496,6 +542,8 @@ public sealed partial class MainViewModel : ObservableObject
             _dialogs.ShowError(ex.Message);
             StatusText = "Бэкап не создан";
             LastActionText = "Бэкап не создан";
+            _notifications.Notify(
+                NotificationCategory.Error, "SaveGuard — бэкап не создан", ex.Message, force: true);
         }
         catch (Exception ex)
         {
@@ -503,6 +551,8 @@ public sealed partial class MainViewModel : ObservableObject
             _dialogs.ShowError($"Не удалось создать бэкап:\n{ex.Message}");
             StatusText = "Ошибка бэкапа";
             LastActionText = "Ошибка бэкапа";
+            _notifications.Notify(
+                NotificationCategory.Error, "SaveGuard — ошибка бэкапа", ex.Message, force: true);
         }
         finally
         {
@@ -528,6 +578,11 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 _scheduler.Start(game);
             }
+
+            _notifications.Notify(
+                NotificationCategory.GameLifecycle,
+                "SaveGuard",
+                $"Игра «{game.Name}» запущена — автобэкапы включены.");
         });
     }
 
@@ -542,6 +597,11 @@ public sealed partial class MainViewModel : ObservableObject
             StatusText = $"Игра завершена: {game.Name}";
             LastActionText = $"Игра \"{game.Name}\" завершена, автобэкапы остановлены";
             RefreshHistory();
+
+            _notifications.Notify(
+                NotificationCategory.GameLifecycle,
+                "SaveGuard",
+                $"Игра «{game.Name}» завершена — автобэкапы остановлены.");
         });
     }
 
@@ -552,6 +612,13 @@ public sealed partial class MainViewModel : ObservableObject
             LastActionText = $"Автобэкап в {entry.CreatedUtc.ToLocalTime():HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
             StatusText = "Автоматический бэкап создан";
             RefreshHistory();
+
+            var gameName = _runningGame?.Name ?? "Игра";
+            var time = entry.CreatedUtc.ToLocalTime().ToString("HH:mm:ss");
+            _notifications.Notify(
+                NotificationCategory.AutoBackup,
+                "SaveGuard — автобэкап",
+                $"{gameName}: {time} · {FormatSize(entry.SizeBytes)}");
         });
     }
 

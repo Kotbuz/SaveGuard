@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SaveGuard.App.Services;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
@@ -19,16 +20,19 @@ public interface IAppSettingsViewModelFactory
 public sealed class AppSettingsViewModelFactory : IAppSettingsViewModelFactory
 {
     private readonly IStartupService _startupService;
+    private readonly INotificationService _notifications;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
     public AppSettingsViewModelFactory(
         IStartupService startupService,
+        INotificationService notifications,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
+        _notifications = notifications;
         _logger = logger;
     }
 
     public AppSettingsViewModel Create(AppSettings settings) =>
-        new(settings, _startupService, _logger);
+        new(settings, _startupService, _notifications, _logger);
 }

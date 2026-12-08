@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:AppSettingsViewModel}"
         Title="Настройки SaveGuard"
-        Height="380" Width="480"
+        Height="600" Width="500"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -17,29 +17,61 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <CheckBox Content="Запускать вместе с Windows"
-                      IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10" />
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <CheckBox Content="Запускать вместе с Windows"
+                          IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10" />
 
-            <CheckBox Content="Сворачивать в трей при закрытии окна"
-                      IsChecked="{Binding MinimizeToTray}" Margin="0,0,0,10" />
+                <CheckBox Content="Сворачивать в трей при закрытии окна"
+                          IsChecked="{Binding MinimizeToTray}" Margin="0,0,0,10" />
 
-            <CheckBox Content="Режим наблюдения (ловить игры, запущенные из Steam)"
-                      IsChecked="{Binding WatchModeEnabled}" Margin="0,0,0,10" />
+                <CheckBox Content="Режим наблюдения (ловить игры, запущенные из Steam)"
+                          IsChecked="{Binding WatchModeEnabled}" Margin="0,0,0,14" />
 
-            <TextBlock Text="Горячая клавиша быстрого бэкапа:" Margin="0,6,0,4" />
-            <StackPanel Orientation="Horizontal">
-                <Button Content="{Binding HotkeyButtonText}"
-                        Command="{Binding CaptureHotkeyCommand}"
-                        MinWidth="200" Padding="8,4" HorizontalContentAlignment="Center" />
-                <Button Content="Сбросить" Command="{Binding ResetHotkeyCommand}"
-                        Padding="8,4" Margin="8,0,0,0" />
+                <!-- Уведомления -->
+                <GroupBox Header="Уведомления" Padding="10" Margin="0,0,0,14">
+                    <StackPanel>
+                        <CheckBox Content="Показывать системные уведомления Windows"
+                                  IsChecked="{Binding NotificationsEnabled}" FontWeight="SemiBold" />
+
+                        <StackPanel Margin="20,8,0,0"
+                                    IsEnabled="{Binding NotificationsEnabled}">
+                            <CheckBox Content="Автоматический бэкап"
+                                      IsChecked="{Binding NotifyAutoBackup}" Margin="0,0,0,6" />
+                            <CheckBox Content="Быстрое сохранение"
+                                      IsChecked="{Binding NotifyQuickBackup}" Margin="0,0,0,6" />
+                            <CheckBox Content="Восстановление сохранений"
+                                      IsChecked="{Binding NotifyRestore}" Margin="0,0,0,6" />
+                            <CheckBox Content="Запуск и остановка игры"
+                                      IsChecked="{Binding NotifyGameLifecycle}" Margin="0,0,0,6" />
+                            <CheckBox Content="Ошибки (бэкап/восстановление)"
+                                      IsChecked="{Binding NotifyErrors}" />
+                        </StackPanel>
+
+                        <TextBlock Text="Уведомления не показываются, когда окно активно. Ошибки показываются всегда."
+                                   Foreground="Gray" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" />
+
+                        <Button Content="Проверить уведомление"
+                                Command="{Binding TestNotificationCommand}"
+                                Padding="10,4" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- Горячая клавиша -->
+                <TextBlock Text="Горячая клавиша быстрого бэкапа:" Margin="0,0,0,4" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="{Binding HotkeyButtonText}"
+                            Command="{Binding CaptureHotkeyCommand}"
+                            MinWidth="200" Padding="8,4" HorizontalContentAlignment="Center" />
+                    <Button Content="Сбросить" Command="{Binding ResetHotkeyCommand}"
+                            Padding="8,4" Margin="8,0,0,0" />
+                </StackPanel>
+                <TextBlock Text="Нажмите кнопку и затем нужную клавишу (можно с дополнительной панели). Модификаторы — по желанию."
+                           Foreground="Gray" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
+                           Foreground="Gray" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
             </StackPanel>
-            <TextBlock Text="Нажмите кнопку и затем нужную клавишу (можно с дополнительной панели). Модификаторы — по желанию."
-                       Foreground="Gray" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
-            <TextBlock Text="Может не работать в некоторых играх (полноэкранный режим)."
-                       Foreground="Gray" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
-        </StackPanel>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Сохранить" Command="{Binding SaveCommand}"
