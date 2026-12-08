@@ -48,8 +48,17 @@
                                       IsChecked="{Binding NotifyErrors}" />
                         </StackPanel>
 
-                        <TextBlock Text="Уведомления не показываются, когда окно активно. Ошибки показываются всегда."
-                                   Foreground="Gray" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        <TextBlock Foreground="Gray" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap">
+                            <Run Text="Автоматические уведомления (автобэкап, запуск игры) не показываются, когда окно SaveGuard активно. Ручные действия (быстрый бэкап, восстановление) и ошибки показываются всегда." />
+                        </TextBlock>
+
+                        <Border Background="#FFF7E6" BorderBrush="#E0B040" BorderThickness="1"
+                                CornerRadius="4" Padding="8,6" Margin="0,8,0,0">
+                            <TextBlock FontSize="11" TextWrapping="Wrap">
+                                <Run Text="⚠ " FontWeight="Bold" />
+                                <Run Text="Уведомления не будут видны, пока запущена игра или полноэкранное приложение, если в Windows включён режим «Не беспокоить» или отключены уведомления поверх игр. Включите: Параметры → Система → Уведомления → «Показывать уведомления поверх полноэкранных приложений»." />
+                            </TextBlock>
+                        </Border>
 
                         <Button Content="Проверить уведомление"
                                 Command="{Binding TestNotificationCommand}"
