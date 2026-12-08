@@ -27,6 +27,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private readonly AppSettings _settings;
 
+    // Игра, которая сейчас запущена (для корректной остановки).
+    private GameProfile? _runningGame;
+
     [ObservableProperty]
     private string _title = "SaveGuard";
 
@@ -203,7 +206,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStopGame))]
     private void StopGame()
     {
-        _gameLauncher.Stop();
+        var game = _runningGame ?? SelectedGame;
+        if (game is not null)
+        {
+            _gameLauncher.Stop(game);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
@@ -343,6 +350,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RunOnUi(() =>
         {
+            _runningGame = game;
             IsGameRunning = true;
             RunningGameName = game.Name;
             StatusText = $"Игра запущена: {game.Name}";
@@ -362,6 +370,7 @@ public sealed partial class MainViewModel : ObservableObject
         RunOnUi(() =>
         {
             _scheduler.Stop();
+            _runningGame = null;
             IsGameRunning = false;
             RunningGameName = string.Empty;
             StatusText = $"Игра завершена: {game.Name}";

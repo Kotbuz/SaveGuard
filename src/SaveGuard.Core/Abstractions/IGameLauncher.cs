@@ -21,13 +21,17 @@ public interface IGameLauncher
 
     /// <summary>
     /// Запускает игру по её профилю и начинает отслеживание процесса.
+    /// Отслеживание ведётся по имени процесса игры, поэтому учитывает случаи,
+    /// когда запущенный exe — обёртка/лончер, а реальный игровой процесс
+    /// появляется позже (например, после синхронизации Steam Cloud).
     /// </summary>
     /// <param name="game">Профиль игры.</param>
-    /// <exception cref="InvalidOperationException">Если игра уже запущена.</exception>
+    /// <exception cref="InvalidOperationException">Если игра уже запускается/запущена.</exception>
     void Start(GameProfile game);
 
     /// <summary>
-    /// Корректно завершает отслеживаемую игру, если она запущена.
+    /// Корректно завершает процессы указанной игры, если они запущены.
     /// </summary>
-    void Stop();
+    /// <param name="game">Профиль игры.</param>
+    void Stop(GameProfile game);
 }
