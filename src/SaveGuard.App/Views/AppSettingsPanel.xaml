@@ -8,7 +8,8 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:AppSettingsViewModel}"
         Background="{DynamicResource BgWindow}"
-        Foreground="{DynamicResource FgPrimary}">
+        Foreground="{DynamicResource FgPrimary}"
+        Focusable="True">
     <StackPanel Margin="16">
                 <CheckBox Content="{loc:Loc StartWithWindows}"
                           IsChecked="{Binding StartWithWindows}"
@@ -168,6 +169,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Button Content="{Binding HotkeyButtonText}"
                                     Command="{Binding CaptureHotkeyCommand}"
+                                    Click="OnCaptureHotkeyClick"
                                     MinWidth="200"
                                     Padding="8,4"
                                     HorizontalContentAlignment="Center"/>

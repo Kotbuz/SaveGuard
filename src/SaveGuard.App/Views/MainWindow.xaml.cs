@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Input;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.App.Services;
 using SaveGuard.App.ViewModels;
@@ -66,27 +65,6 @@ public partial class MainWindow : Window
     }
 
     private void CloseBackupActions(object sender, RoutedEventArgs e)
-    {
-        BackupActionsPopup.IsOpen = false;
-    }
-
-    private void CloseBackupActionsOnWindowClick(object sender, MouseButtonEventArgs e)
-    {
-        if (BackupActionsPopup.IsOpen && !BackupActionsButton.IsMouseOver)
-        {
-            BackupActionsPopup.IsOpen = false;
-        }
-    }
-
-    private void CloseBackupActionsOnPopupBackground(object sender, MouseButtonEventArgs e)
-    {
-        if (ReferenceEquals(e.OriginalSource, sender))
-        {
-            BackupActionsPopup.IsOpen = false;
-        }
-    }
-
-    private void CloseBackupActionsOnDeactivated(object? sender, EventArgs e)
     {
         BackupActionsPopup.IsOpen = false;
     }

@@ -15,9 +15,7 @@
         Icon="pack://application:,,,/saveguard.ico"
         Background="{DynamicResource BgWindow}"
         Foreground="{DynamicResource FgPrimary}"
-        WindowStartupLocation="CenterScreen"
-        PreviewMouseDown="CloseBackupActionsOnWindowClick"
-        Deactivated="CloseBackupActionsOnDeactivated">
+        WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <!-- Индикатор активности: зелёный при работе, серый в покое -->
         <Style x:Key="ActivityDot" TargetType="Ellipse">
@@ -236,15 +234,14 @@
                                         </Button>
                                         <Popup x:Name="BackupActionsPopup"
                                                PlacementTarget="{Binding ElementName=BackupActionsButton}"
-                                               DataContext="{Binding DataContext, ElementName=BackupActionsButton}"
+                                               DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                                                Placement="Bottom" VerticalOffset="4"
-                                               StaysOpen="True" AllowsTransparency="True"
+                                               StaysOpen="False" AllowsTransparency="True"
                                                Focusable="False">
                                             <Border Background="{DynamicResource BgPanel}"
                                                     BorderBrush="{DynamicResource BorderBrush}"
                                                     BorderThickness="1" CornerRadius="8"
-                                                    Padding="4" MinWidth="190"
-                                                    PreviewMouseDown="CloseBackupActionsOnPopupBackground">
+                                                    Padding="4" MinWidth="190">
                                                 <StackPanel>
                                                     <Button Content="{loc:Loc BackupContents}"
                                                             Style="{StaticResource PopupActionButton}"

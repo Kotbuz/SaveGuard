@@ -54,6 +54,10 @@
 
         <!-- Параметры -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar"
+                       BasedOn="{StaticResource SettingsScrollBar}" />
+            </ScrollViewer.Resources>
             <StackPanel>
                 <GroupBox Header="{loc:Loc GroupLaunch}" Padding="8" Margin="0,0,0,12">
                     <Grid>

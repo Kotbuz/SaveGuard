@@ -19,7 +19,7 @@ Some games do not provide built-in backups or keep only a single save file. A co
 
 > SaveGuard is a Windows desktop application built with C#, .NET 8, and WPF.
 >
-> Current release: **1.1.0**.
+> Current release: **1.1.0.1**.
 
 ### What you can do
 
@@ -110,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Build the installer and portable package:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0.1
 ```
 
 The release script publishes the app, packages it with Velopack, and writes output to `artifacts\releases\`.
@@ -118,8 +118,8 @@ The release script publishes the app, packages it with Velopack, and writes outp
 Publish a GitHub release by pushing a version tag:
 
 ```powers
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.1.0.1
+git push origin v1.1.0.1
 ```
 
 The GitHub Actions workflow in `.github/workflows/release.yml` builds and publishes the installer, portable archive, and update package.
@@ -154,7 +154,7 @@ tools/
 
 > SaveGuard — настольное приложение для Windows, написанное на C#, .NET 8 и WPF.
 >
-> Текущий релиз: **1.1.0**.
+> Текущий релиз: **1.1.0.1**.
 
 ### Возможности
 
@@ -247,7 +247,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Сборка установщика и портативного пакета:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0.1
 ```
 
 Скрипт публикует приложение, упаковывает его через Velopack и сохраняет результаты в `artifacts\releases\`.
@@ -255,8 +255,8 @@ powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0
 Публикация релиза на GitHub через тег версии:
 
 ```powers
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.1.0.1
+git push origin v1.1.0.1
 ```
 
 GitHub Actions из `.github/workflows/release.yml` соберёт и опубликует установщик, портативный архив и пакет обновления.

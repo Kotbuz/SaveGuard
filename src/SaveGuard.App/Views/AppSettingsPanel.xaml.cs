@@ -16,6 +16,11 @@ public partial class AppSettingsPanel : UserControl
         PreviewKeyDown += OnPreviewKeyDown;
     }
 
+    private void OnCaptureHotkeyClick(object sender, RoutedEventArgs e)
+    {
+        Keyboard.Focus(this);
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (DataContext is not AppSettingsViewModel vm || !vm.IsCapturingHotkey)
