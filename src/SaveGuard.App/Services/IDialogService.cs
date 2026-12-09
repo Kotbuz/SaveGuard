@@ -17,17 +17,17 @@ public interface IDialogService
     /// </summary>
     string? PickFile(string title, string filter, string? initialFolder = null);
 
+    /// <summary>Открывает диалог сохранения файла. Возвращает путь или null при отмене.</summary>
+    string? SaveFile(string title, string filter, string? suggestedFileName = null);
+
     /// <summary>
     /// Открывает окно редактора игры. Возвращает true, если пользователь сохранил изменения.
     /// </summary>
     /// <param name="viewModel">ViewModel редактора.</param>
     bool EditGame(GameEditorViewModel viewModel);
 
-    /// <summary>
-    /// Открывает окно настроек приложения. Возвращает true, если пользователь сохранил.
-    /// </summary>
-    /// <param name="viewModel">ViewModel настроек.</param>
-    bool EditAppSettings(AppSettingsViewModel viewModel);
+    /// <summary>Показывает содержимое или сравнение архивов бэкапов.</summary>
+    void ShowBackupDetails(BackupDetailsViewModel viewModel);
 
     /// <summary>Показывает информационное сообщение.</summary>
     void ShowInfo(string message, string title = "SaveGuard");

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:SaveGuard.App.ViewModels"
         xmlns:loc="clr-namespace:SaveGuard.App.Services"
+        xmlns:svc="clr-namespace:SaveGuard.App.Services"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -113,6 +114,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="{loc:Loc SaveFolderLabel}"
@@ -120,8 +122,12 @@
                         <TextBox Grid.Row="0" Grid.Column="1"
                                  Text="{Binding SaveFolder, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,8" />
-                        <Button Grid.Row="0" Grid.Column="2" Content="{loc:Loc Browse}"
-                                Command="{Binding BrowseSaveFolderCommand}" Padding="8,2" Margin="0,0,0,8" />
+                        <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button Content="{loc:Loc Browse}" Command="{Binding BrowseSaveFolderCommand}"
+                                    Padding="8,2" Margin="0,0,6,0" />
+                            <Button Content="{loc:Loc FindSaveFolders}" Command="{Binding FindSaveFoldersCommand}"
+                                    Padding="8,2" />
+                        </StackPanel>
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:Loc WhatToBackup}"
                                    VerticalAlignment="Center" Margin="0,0,8,8" />
@@ -136,29 +142,38 @@
                         </ComboBox>
 
                         <!-- Маска (режим Filter) -->
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{loc:Loc FilterLabel}"
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{loc:Loc IncludeMasksLabel}"
                                    VerticalAlignment="Center" Margin="0,0,8,8"
                                    Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
                         <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                  Text="{Binding FileFilter, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,0,8"
-                                 ToolTip="{loc:Loc FilterTooltip}"
+                                 ToolTip="{loc:Loc IncludeMasksTooltip}"
+                                 Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{loc:Loc ExcludeMasksLabel}"
+                                   VerticalAlignment="Center" Margin="0,0,8,8"
+                                   Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                                 Text="{Binding FileExcludeFilter, UpdateSourceTrigger=PropertyChanged}"
+                                 Margin="0,0,0,8"
+                                 ToolTip="{loc:Loc ExcludeMasksTooltip}"
                                  Visibility="{Binding IsFilterMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
 
                         <!-- Один файл (режим SingleFile) -->
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{loc:Loc SaveFileLabel}"
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="{loc:Loc SaveFileLabel}"
                                    VerticalAlignment="Center" Margin="0,0,8,8"
                                    Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
-                        <TextBox Grid.Row="3" Grid.Column="1"
+                        <TextBox Grid.Row="4" Grid.Column="1"
                                  Text="{Binding SelectedSingleFile, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,8"
                                  Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
-                        <Button Grid.Row="3" Grid.Column="2" Content="{loc:Loc Pick}"
+                        <Button Grid.Row="4" Grid.Column="2" Content="{loc:Loc Pick}"
                                 Command="{Binding PickSaveFileCommand}" Padding="8,2" Margin="0,0,0,8"
                                 Visibility="{Binding IsSingleFileMode, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
 
                         <!-- Предпросмотр -->
-                        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0">
+                        <StackPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0">
                             <TextBlock Text="{Binding PreviewSummary}" Foreground="{DynamicResource Success}"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="{loc:Loc LargeWarning}"
@@ -179,7 +194,7 @@
                             <DataGridTextColumn Header="{loc:Loc ColSize}" Width="90"
                                                 Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
                             <DataGridTextColumn Header="{loc:Loc ColModified}" Width="150"
-                                                Binding="{Binding LastWriteUtc, StringFormat=dd.MM.yyyy HH:mm}" />
+                                                Binding="{Binding LastWriteUtc, Converter={x:Static svc:UtcToLocalDateTimeConverter.Instance}, StringFormat=dd.MM.yyyy HH:mm}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </GroupBox>

@@ -31,7 +31,7 @@ public static class AppServiceCollectionExtensions
         // Окна.
         services.AddSingleton<MainWindow>();
         services.AddTransient<GameEditorWindow>();
-        services.AddTransient<AppSettingsWindow>();
+        services.AddTransient<BackupDetailsWindow>();
 
         return services;
     }

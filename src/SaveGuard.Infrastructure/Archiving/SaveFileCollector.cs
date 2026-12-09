@@ -1,4 +1,5 @@
 using SaveGuard.Core.Models;
+using System.IO.Enumeration;
 
 namespace SaveGuard.Infrastructure.Archiving;
 
@@ -57,7 +58,8 @@ internal static class SaveFileCollector
         {
             return game.SelectionMode switch
             {
-                SaveSelectionMode.Filter => CollectByFilter(saveFolder, game.FileFilter),
+                SaveSelectionMode.Filter => CollectByFilter(
+                    saveFolder, game.FileFilter, game.FileExcludeFilter),
                 SaveSelectionMode.SingleFile => CollectSingleFile(saveFolder, game.SingleFilePath),
                 SaveSelectionMode.LatestFile => CollectLatestFile(saveFolder),
                 _ => Directory.EnumerateFiles(saveFolder, "*", SearchOption.AllDirectories).ToList(),
@@ -69,18 +71,32 @@ internal static class SaveFileCollector
         }
     }
 
-    private static IReadOnlyList<string> CollectByFilter(string saveFolder, string? filter)
+    private static IReadOnlyList<string> CollectByFilter(
+        string saveFolder,
+        string? includeFilter,
+        string? excludeFilter)
     {
-        if (string.IsNullOrWhiteSpace(filter))
+        var includes = SplitPatterns(includeFilter);
+        if (includes.Length == 0)
         {
             return Array.Empty<string>();
         }
 
-        var pattern = filter.Trim();
-        return Directory
-            .EnumerateFiles(saveFolder, pattern, SearchOption.AllDirectories)
+        var excludes = SplitPatterns(excludeFilter);
+        return Directory.EnumerateFiles(saveFolder, "*", SearchOption.AllDirectories)
+            .Where(file =>
+            {
+                var name = Path.GetFileName(file);
+                return includes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true)) &&
+                       !excludes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true));
+            })
             .ToList();
     }
+
+    private static string[] SplitPatterns(string? patterns) =>
+        string.IsNullOrWhiteSpace(patterns)
+            ? Array.Empty<string>()
+            : patterns.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static IReadOnlyList<string> CollectSingleFile(string saveFolder, string? relativePath)
     {

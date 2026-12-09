@@ -14,11 +14,18 @@ internal static class BackupArchiveNaming
     public const string QuickArchiveFileName = "quick.zip";
 
     private const string TimestampFormat = "yyyy-MM-dd_HH-mm-ss";
+    private const string LegacyTimestampFormat = "yyyy-MM-dd_HH-mm-ss";
 
     /// <summary>Формирует имя обычного архива для указанного времени и причины.</summary>
     public static string BuildArchiveFileName(DateTime createdUtc, BackupReason reason)
     {
-        var stamp = createdUtc.ToString(TimestampFormat, CultureInfo.InvariantCulture);
+        var utc = DateTime.SpecifyKind(createdUtc, DateTimeKind.Utc);
+        var local = new DateTimeOffset(utc).ToLocalTime();
+        var offset = local.Offset;
+        var sign = offset < TimeSpan.Zero ? '-' : '+';
+        var absoluteOffset = offset.Duration();
+        var offsetText = $"{sign}{(int)absoluteOffset.TotalHours:00}{absoluteOffset.Minutes:00}";
+        var stamp = $"{local.ToString(TimestampFormat, CultureInfo.InvariantCulture)}_{offsetText}";
         var suffix = reason.ToString().ToLowerInvariant();
         return $"{stamp}_{suffix}.zip";
     }
@@ -56,12 +63,35 @@ internal static class BackupArchiveNaming
         var timestampPart = stem[..underscore];
         var reasonPart = stem[(underscore + 1)..];
 
-        if (!DateTime.TryParseExact(
-                timestampPart,
+        var offsetSeparator = timestampPart.LastIndexOf('_');
+        var offsetPart = offsetSeparator < 0 ? string.Empty : timestampPart[(offsetSeparator + 1)..];
+        if (TryParseOffset(offsetPart, out var offset) &&
+            DateTime.TryParseExact(
+                timestampPart[..offsetSeparator],
                 TimestampFormat,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out createdUtc))
+                DateTimeStyles.None,
+                out var localTimestamp))
+        {
+            try
+            {
+                createdUtc = new DateTimeOffset(localTimestamp, offset).UtcDateTime;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+        else if (DateTime.TryParseExact(
+                     timestampPart,
+                     LegacyTimestampFormat,
+                     CultureInfo.InvariantCulture,
+                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                     out var legacyUtc))
+        {
+            createdUtc = legacyUtc;
+        }
+        else
         {
             return false;
         }
@@ -77,4 +107,20 @@ internal static class BackupArchiveNaming
     /// <summary>Проверяет, является ли файл быстрым бэкапом.</summary>
     public static bool IsQuickArchive(string fileName) =>
         fileName.Equals(QuickArchiveFileName, StringComparison.OrdinalIgnoreCase);
+
+    private static bool TryParseOffset(string value, out TimeSpan offset)
+    {
+        offset = default;
+        if (value.Length != 5 || (value[0] != '+' && value[0] != '-') ||
+            !int.TryParse(value.AsSpan(1, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var hours) ||
+            !int.TryParse(value.AsSpan(3, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) ||
+            hours > 14 || minutes > 59 || (hours == 14 && minutes != 0))
+        {
+            return false;
+        }
+
+        var total = new TimeSpan(hours, minutes, 0);
+        offset = value[0] == '-' ? -total : total;
+        return true;
+    }
 }

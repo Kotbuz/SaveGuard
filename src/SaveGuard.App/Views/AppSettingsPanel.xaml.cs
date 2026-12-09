@@ -1,15 +1,16 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using SaveGuard.App.ViewModels;
 
 namespace SaveGuard.App.Views;
 
 /// <summary>
-/// Окно настроек приложения.
+/// Панель настроек приложения.
 /// </summary>
-public partial class AppSettingsWindow : Window
+public partial class AppSettingsPanel : UserControl
 {
-    public AppSettingsWindow()
+    public AppSettingsPanel()
     {
         InitializeComponent();
         PreviewKeyDown += OnPreviewKeyDown;

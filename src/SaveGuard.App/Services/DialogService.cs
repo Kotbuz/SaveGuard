@@ -42,6 +42,20 @@ public sealed class DialogService : IDialogService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    public string? SaveFile(string title, string filter, string? suggestedFileName = null)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            FileName = suggestedFileName ?? string.Empty,
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
     public bool EditGame(GameEditorViewModel viewModel)
     {
         var window = new GameEditorWindow
@@ -59,21 +73,14 @@ public sealed class DialogService : IDialogService
         return window.ShowDialog() == true;
     }
 
-    public bool EditAppSettings(AppSettingsViewModel viewModel)
+    public void ShowBackupDetails(BackupDetailsViewModel viewModel)
     {
-        var window = new AppSettingsWindow
+        var window = new BackupDetailsWindow
         {
             DataContext = viewModel,
             Owner = Application.Current.MainWindow,
         };
-
-        viewModel.CloseRequested += (_, result) =>
-        {
-            window.DialogResult = result;
-            window.Close();
-        };
-
-        return window.ShowDialog() == true;
+        window.ShowDialog();
     }
 
     public void ShowInfo(string message, string title = "SaveGuard") =>

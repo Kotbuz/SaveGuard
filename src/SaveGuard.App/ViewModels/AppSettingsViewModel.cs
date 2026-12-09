@@ -72,12 +72,6 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCapturingHotkey;
 
-    /// <summary>Результат диалога: сохранил ли пользователь изменения.</summary>
-    public bool? DialogResult { get; private set; }
-
-    /// <summary>Событие закрытия окна.</summary>
-    public event EventHandler<bool>? CloseRequested;
-
     public AppSettingsViewModel(
         AppSettings settings,
         IStartupService startupService,
@@ -202,18 +196,4 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     partial void OnIsCapturingHotkeyChanged(bool value) =>
         OnPropertyChanged(nameof(HotkeyButtonText));
 
-    [RelayCommand]
-    private void Save()
-    {
-        Close(true);
-    }
-
-    [RelayCommand]
-    private void Cancel() => Close(false);
-
-    private void Close(bool result)
-    {
-        DialogResult = result;
-        CloseRequested?.Invoke(this, result);
-    }
 }

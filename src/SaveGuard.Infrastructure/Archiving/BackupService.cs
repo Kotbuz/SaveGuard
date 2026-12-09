@@ -134,30 +134,33 @@ public sealed class BackupService : IBackupService
             File.Delete(tempPath);
         }
 
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+        long tempSize;
+        try
         {
-            foreach (var file in files)
+            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
             {
-                AddFileToArchive(archive, game.SaveFolder, file);
+                foreach (var file in files)
+                {
+                    AddFileToArchive(archive, game.SaveFolder, file);
+                }
             }
-        }
 
-        var tempSize = new FileInfo(tempPath).Length;
+            ValidateArchive(
+                tempPath,
+                files.Select(file => GetArchiveEntryName(game.SaveFolder, file)).ToArray());
+            tempSize = new FileInfo(tempPath).Length;
 
-        // Проверка адекватности: не создаём явно «битый» бэкап (резко меньше обычного).
-        if (!isQuick && game.ValidateBackupSize)
-        {
-            try
+            // Проверка адекватности: не создаём явно «битый» бэкап (резко меньше обычного).
+            if (!isQuick && game.ValidateBackupSize)
             {
                 ValidateSize(game, tempSize);
             }
-            catch
-            {
-                // Удаляем временный файл отклонённого бэкапа и пробрасываем ошибку.
-                TryDelete(tempPath);
-                throw;
-            }
+        }
+        catch (Exception)
+        {
+            TryDelete(tempPath);
+            throw;
         }
 
         File.Move(tempPath, archivePath, overwrite: true);
@@ -176,6 +179,40 @@ public sealed class BackupService : IBackupService
             Reason = reason,
             IsQuick = isQuick,
         };
+    }
+
+    internal static void ValidateArchive(
+        string archivePath,
+        IReadOnlyCollection<string> expectedEntryNames)
+    {
+        using var archive = ZipFile.OpenRead(archivePath);
+        var actualEntryNames = archive.Entries.Select(entry => entry.FullName).ToArray();
+        var actualEntryNameSet = actualEntryNames.ToHashSet(StringComparer.Ordinal);
+        var expectedEntryNameSet = expectedEntryNames.ToHashSet(StringComparer.Ordinal);
+
+        if (actualEntryNames.Length != actualEntryNameSet.Count ||
+            !actualEntryNameSet.SetEquals(expectedEntryNameSet))
+        {
+            throw new InvalidDataException("Проверка ZIP не прошла: состав файлов не совпадает с ожидаемым.");
+        }
+
+        foreach (var entry in archive.Entries)
+        {
+            using var stream = entry.Open();
+            var buffer = new byte[81920];
+            long bytesRead = 0;
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                bytesRead += read;
+            }
+
+            if (bytesRead != entry.Length)
+            {
+                throw new InvalidDataException(
+                    $"Проверка ZIP не прошла: файл \"{entry.FullName}\" прочитан не полностью.");
+            }
+        }
     }
 
     /// <summary>
@@ -247,8 +284,7 @@ public sealed class BackupService : IBackupService
 
     private static void AddFileToArchive(ZipArchive archive, string saveFolder, string filePath)
     {
-        var relative = Path.GetRelativePath(saveFolder, filePath);
-        var entryName = relative.Replace(Path.DirectorySeparatorChar, '/');
+        var entryName = GetArchiveEntryName(saveFolder, filePath);
         var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
 
         // Открываем с общим доступом на чтение: игра может держать файл открытым.
@@ -258,18 +294,23 @@ public sealed class BackupService : IBackupService
         source.CopyTo(destination);
     }
 
-    private static void TryDelete(string path)
+    private static string GetArchiveEntryName(string saveFolder, string filePath) =>
+        Path.GetRelativePath(saveFolder, filePath).Replace(Path.DirectorySeparatorChar, '/');
+
+    private void TryDelete(string path)
     {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
         try
         {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            File.Delete(path);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Не критично: временный файл может остаться.
+            _logger.LogWarning(ex, "Не удалось удалить временный архив {File}", path);
         }
     }
 }

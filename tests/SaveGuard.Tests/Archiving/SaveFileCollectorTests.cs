@@ -45,6 +45,26 @@ public sealed class SaveFileCollectorTests : IDisposable
     }
 
     [Fact]
+    public void CollectFiles_FilterMode_SupportsMultipleIncludeAndExcludeMasks()
+    {
+        var game = NewGame(SaveSelectionMode.Filter);
+        game.FileFilter = " *.sav ; *.dat ";
+        game.FileExcludeFilter = "autosave*; TEMP*";
+        Directory.CreateDirectory(Path.Combine(_savesFolder, "nested"));
+        File.WriteAllText(Path.Combine(_savesFolder, "slot.sav"), "save");
+        File.WriteAllText(Path.Combine(_savesFolder, "settings.dat"), "settings");
+        File.WriteAllText(Path.Combine(_savesFolder, "autosave.sav"), "autosave");
+        File.WriteAllText(Path.Combine(_savesFolder, "nested", "temp-old.dat"), "temp");
+        File.WriteAllText(Path.Combine(_savesFolder, "notes.txt"), "notes");
+
+        var files = SaveFileCollector.CollectFiles(game)
+            .Select(Path.GetFileName)
+            .ToArray();
+
+        files.Should().BeEquivalentTo("slot.sav", "settings.dat");
+    }
+
+    [Fact]
     public void CollectFiles_SingleFileMode_ReturnsOnlyThatFile()
     {
         var game = NewGame(SaveSelectionMode.SingleFile);

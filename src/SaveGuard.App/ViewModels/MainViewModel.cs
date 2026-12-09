@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,6 +20,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IConfigStore _configStore;
     private readonly IBackupService _backupService;
     private readonly IBackupHistoryService _historyService;
+    private readonly IBackupArchiveInspector _archiveInspector;
+    private readonly IBackupTransferService _backupTransferService;
     private readonly IRestoreService _restoreService;
     private readonly IGameEditorViewModelFactory _editorFactory;
     private readonly IAppSettingsViewModelFactory _settingsFactory;
@@ -34,6 +37,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IAppPaths _appPaths;
     private readonly ILocalizationService _loc;
     private readonly IDialogService _dialogs;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<MainViewModel> _logger;
 
     private readonly AppSettings _settings;
@@ -86,11 +90,16 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>История бэкапов выбранной игры.</summary>
     public ObservableCollection<BackupEntry> Backups { get; } = new();
 
+    /// <summary>Настройки приложения, отображаемые во вкладке переноса и настроек.</summary>
+    public AppSettingsViewModel AppSettings { get; }
+
     /// <summary>Есть ли выбранная игра (для доступности кнопок).</summary>
     public bool HasSelectedGame => SelectedGame is not null;
 
     /// <summary>Есть ли выбранный бэкап.</summary>
     public bool HasSelectedBackup => SelectedBackup is not null;
+
+    public bool CanCompareBackups => SelectedBackup is not null && Backups.Count > 1;
 
     /// <summary>Имя выбранной игры или локализованная заглушка.</summary>
     public string SelectedGameName =>
@@ -114,16 +123,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Проверять обновления при запуске.</summary>
     public bool CheckUpdatesOnStartup => _settings.CheckUpdatesOnStartup;
 
-    /// <summary>Можно ли запустить игру (выбрана игра, ничего не запущено).</summary>
-    public bool CanLaunchGame => SelectedGame is not null && !IsGameRunning;
-
-    /// <summary>Можно ли остановить игру.</summary>
-    public bool CanStopGame => IsGameRunning;
-
     public MainViewModel(
         IConfigStore configStore,
         IBackupService backupService,
         IBackupHistoryService historyService,
+        IBackupArchiveInspector archiveInspector,
+        IBackupTransferService backupTransferService,
         IRestoreService restoreService,
         IGameEditorViewModelFactory editorFactory,
         IAppSettingsViewModelFactory settingsFactory,
@@ -139,11 +144,14 @@ public sealed partial class MainViewModel : ObservableObject
         IAppPaths appPaths,
         ILocalizationService localization,
         IDialogService dialogs,
+        ILoggerFactory loggerFactory,
         ILogger<MainViewModel> logger)
     {
         _configStore = configStore;
         _backupService = backupService;
         _historyService = historyService;
+        _archiveInspector = archiveInspector;
+        _backupTransferService = backupTransferService;
         _restoreService = restoreService;
         _editorFactory = editorFactory;
         _settingsFactory = settingsFactory;
@@ -159,9 +167,11 @@ public sealed partial class MainViewModel : ObservableObject
         _appPaths = appPaths;
         _loc = localization;
         _dialogs = dialogs;
+        _loggerFactory = loggerFactory;
         _logger = logger;
 
         _settings = _configStore.Load();
+        AppSettings = _settingsFactory.Create(_settings);
         _watchModeEnabled = _settings.WatchModeEnabled;
         _statusText = _loc["Ready"];
         _lastActionText = _loc["NeverDone"];
@@ -213,15 +223,10 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenSettings()
+    private void ApplySettings()
     {
-        var viewModel = _settingsFactory.Create(_settings);
-        if (!_dialogs.EditAppSettings(viewModel))
-        {
-            return;
-        }
+        var viewModel = AppSettings;
 
-        // Применяем настройки.
         _settings.WatchModeEnabled = viewModel.WatchModeEnabled;
         _settings.MinimizeToTray = viewModel.MinimizeToTray;
         _settings.NotificationsEnabled = viewModel.NotificationsEnabled;
@@ -241,6 +246,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!_appPaths.SetBackupsFolder(viewModel.BackupsFolder))
         {
             _dialogs.ShowError(_loc.Format("ErrBackupsFolder", viewModel.BackupsFolder));
+            viewModel.BackupsFolder = _appPaths.BackupsFolder;
         }
         _settings.BackupRootFolder = _appPaths.BackupsFolder;
 
@@ -254,10 +260,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _logger.LogError(ex, "Не удалось изменить автозапуск");
             _dialogs.ShowError(_loc.Format("StartupErrorDialog", ex.Message));
+            viewModel.StartWithWindows = _startupService.IsEnabled;
         }
 
         WatchModeEnabled = _settings.WatchModeEnabled;
-        SaveSettings();
+        var saved = SaveSettings();
         RefreshWatcher();
 
         // Применяем тему (мгновенно отражается в интерфейсе).
@@ -268,7 +275,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         SettingsApplied?.Invoke(this, EventArgs.Empty);
 
-        StatusText = _loc["SettingsSaved"];
+        StatusText = _loc[saved ? "SettingsSaved" : "SettingsSaveFailedStatus"];
     }
 
     /// <summary>Проверяет наличие обновлений и предлагает установить.</summary>
@@ -362,17 +369,136 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshWatcher();
     }
 
-    [RelayCommand(CanExecute = nameof(CanLaunchGame))]
-    private void LaunchGame()
+    [RelayCommand]
+    private async Task ExportProfilesAsync()
     {
-        if (SelectedGame is null)
+        var path = _dialogs.SaveFile(
+            _loc["ExportProfilesTitle"],
+            _loc["BackupPackageFilter"],
+            $"SaveGuard-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip");
+        if (path is null)
         {
             return;
         }
 
+        IsBusy = true;
+        IsActive = true;
         try
         {
-            _gameLauncher.Start(SelectedGame);
+            await Task.Run(() => _backupTransferService.Export(path, Games.ToArray()));
+            _dialogs.ShowInfo(_loc["ExportProfilesSuccess"]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось экспортировать профили игр");
+            _dialogs.ShowError(_loc.Format("TransferError", ex.Message));
+        }
+        finally
+        {
+            IsBusy = false;
+            IsActive = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportProfilesAsync()
+    {
+        var path = _dialogs.PickFile(_loc["ImportProfilesTitle"], _loc["BackupPackageFilter"]);
+        if (path is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        IsActive = true;
+        try
+        {
+            var profiles = await Task.Run(() => _backupTransferService.ReadProfiles(path));
+            var selected = new List<(GameProfile Profile, Guid SourceId, Guid? ExistingId)>();
+            foreach (var profile in profiles)
+            {
+                var sourceId = profile.Id;
+                var existing = Games.FirstOrDefault(game =>
+                    game.Id == sourceId ||
+                    string.Equals(game.Name, profile.Name, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null &&
+                    !_dialogs.Confirm(_loc.Format("ImportProfileConflict", profile.Name)))
+                {
+                    continue;
+                }
+
+                if (existing is not null)
+                {
+                    profile.Id = existing.Id;
+                }
+
+                selected.Add((profile, sourceId, existing?.Id));
+            }
+
+            if (selected.Count == 0)
+            {
+                _dialogs.ShowInfo(_loc["ImportProfilesNone"]);
+                return;
+            }
+
+            var profileIdMap = selected.ToDictionary(item => item.SourceId, item => item.Profile.Id);
+            await Task.Run(() => _backupTransferService.ImportBackups(path, profileIdMap));
+
+            foreach (var item in selected)
+            {
+                if (item.ExistingId is Guid existingId)
+                {
+                    var index = _settings.Games.FindIndex(game => game.Id == existingId);
+                    if (index >= 0)
+                    {
+                        _settings.Games[index] = item.Profile;
+                        Games[index] = item.Profile;
+                    }
+                }
+                else
+                {
+                    _settings.Games.Add(item.Profile);
+                    Games.Add(item.Profile);
+                }
+            }
+
+            if (!SaveSettings())
+            {
+                return;
+            }
+            RefreshWatcher();
+            if (SelectedGame is not null)
+            {
+                SelectedGame = Games.FirstOrDefault(game => game.Id == SelectedGame.Id);
+                RefreshHistory();
+            }
+
+            _dialogs.ShowInfo(_loc.Format("ImportProfilesSuccess", selected.Count));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось импортировать профили игр");
+            _dialogs.ShowError(_loc.Format("TransferError", ex.Message));
+        }
+        finally
+        {
+            IsBusy = false;
+            IsActive = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLaunchGame))]
+    private void LaunchGame(GameProfile game)
+    {
+        if (game is null)
+        {
+            return;
+        }
+
+        SelectedGame = game;
+        try
+        {
+            _gameLauncher.Start(game);
         }
         catch (Exception ex)
         {
@@ -382,14 +508,22 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanStopGame))]
-    private void StopGame()
+    private void StopGame(GameProfile game)
     {
-        var game = _runningGame ?? SelectedGame;
-        if (game is not null)
+        var runningGame = _runningGame;
+        if (game is null || runningGame is null || runningGame.Id != game.Id)
         {
-            _gameLauncher.Stop(game);
+            return;
         }
+
+        SelectedGame = game;
+        _gameLauncher.Stop(runningGame);
     }
+
+    private bool CanLaunchGame(GameProfile game) => game is not null && !IsGameRunning;
+
+    private bool CanStopGame(GameProfile game) =>
+        game is not null && IsGameRunning && _runningGame?.Id == game.Id;
 
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
     private async Task CreateBackupAsync()
@@ -454,6 +588,48 @@ public sealed partial class MainViewModel : ObservableObject
             _logger.LogError(ex, "Ошибка удаления бэкапа");
             _dialogs.ShowError(_loc.Format("DeleteBackupError", ex.Message));
         }
+    }
+
+    [RelayCommand]
+    private void ViewBackupContents()
+    {
+        if (SelectedBackup is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var viewModel = new BackupDetailsViewModel(
+                _archiveInspector,
+                _loc,
+                _dialogs,
+                _loggerFactory.CreateLogger<BackupDetailsViewModel>());
+            viewModel.ShowContents(SelectedBackup);
+            _dialogs.ShowBackupDetails(viewModel);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось прочитать содержимое бэкапа");
+            _dialogs.ShowError(_loc.Format("BackupReadError", ex.Message));
+        }
+    }
+
+    [RelayCommand]
+    private void CompareBackups()
+    {
+        if (SelectedBackup is null || Backups.Count < 2)
+        {
+            return;
+        }
+
+        var viewModel = new BackupDetailsViewModel(
+            _archiveInspector,
+            _loc,
+            _dialogs,
+            _loggerFactory.CreateLogger<BackupDetailsViewModel>());
+        viewModel.PrepareComparison(Backups.ToList(), SelectedBackup);
+        _dialogs.ShowBackupDetails(viewModel);
     }
 
     [RelayCommand]
@@ -566,6 +742,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedGame is null)
         {
             OnPropertyChanged(nameof(BackupsSummary));
+            OnPropertyChanged(nameof(CanCompareBackups));
             return;
         }
 
@@ -581,20 +758,45 @@ public sealed partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasSelectedGame));
         OnPropertyChanged(nameof(SelectedGameName));
-        OnPropertyChanged(nameof(CanLaunchGame));
         LaunchGameCommand.NotifyCanExecuteChanged();
+        StopGameCommand.NotifyCanExecuteChanged();
         CreateBackupCommand.NotifyCanExecuteChanged();
         CreateQuickBackupCommand.NotifyCanExecuteChanged();
         RefreshHistory();
     }
 
-    partial void OnSelectedBackupChanged(BackupEntry? value) =>
+    [RelayCommand]
+    private void OpenBackupFolder()
+    {
+        if (SelectedBackup is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{SelectedBackup.ArchivePath}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось открыть папку бэкапа {File}", SelectedBackup.ArchivePath);
+            _dialogs.ShowError(_loc.Format("OpenBackupFolderError", ex.Message));
+        }
+    }
+
+    partial void OnSelectedBackupChanged(BackupEntry? value)
+    {
         OnPropertyChanged(nameof(HasSelectedBackup));
+        OnPropertyChanged(nameof(CanCompareBackups));
+    }
 
     partial void OnIsGameRunningChanged(bool value)
     {
-        OnPropertyChanged(nameof(CanLaunchGame));
-        OnPropertyChanged(nameof(CanStopGame));
         LaunchGameCommand.NotifyCanExecuteChanged();
         StopGameCommand.NotifyCanExecuteChanged();
     }
@@ -827,16 +1029,18 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private void SaveSettings()
+    private bool SaveSettings()
     {
         try
         {
             _configStore.Save(_settings);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Не удалось сохранить настройки");
             _dialogs.ShowError(_loc.Format("SaveErrorDialog", ex.Message));
+            return false;
         }
     }
 

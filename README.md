@@ -18,33 +18,44 @@
 Some games do not provide built-in backups or keep only a single save file. A corrupt or overwritten save can then mean losing hours of progress. SaveGuard runs alongside your game, copies the configured save files at a safe interval, keeps a restore history, and lets you recover a previous state in a few clicks.
 
 > SaveGuard is a Windows desktop application built with C#, .NET 8, and WPF.
+>
+> Current release: **1.1.0**.
 
 ### What you can do
 
 - Discover installed Steam games and launch supported games directly.
 - Add games manually when Steam discovery is not available.
-- Back up a save folder, a specific file, a file mask such as `*.sav`, or the latest modified save.
+- Back up a save folder, a specific file, the latest modified save, or files matching
+  multiple include and exclude masks.
 - Create backups automatically while the game is running.
+- Create a final backup when a game exits and reject suspiciously small or invalid archives.
 - Set the backup interval and retention limits.
-- Review backup date, time, size, and reason.
+- Choose where backups are stored; existing archives are moved when the location changes.
+- Review local backup date and time, size, and reason; inspect or compare ZIP contents.
 - Restore a save safely, with a pre-restoration backup of the current state.
-- Create and restore a quick backup with one click or a global hotkey.
+- Create or replace the single `quick.zip` slot with one click or a global hotkey.
+  SaveGuard does not restore this slot; load it from the game if supported.
+- Export and import game profiles together with their backup archives.
+- Find likely save folders and review their contents before selecting one.
 - Watch for a directly launched Steam game, if watch mode is enabled.
 - Show Windows notifications for backups, restore operations, game activity, and errors.
 - Minimize to the system tray and start with Windows, if enabled.
 - Use Russian or English, or follow the Windows system language.
 - Choose a light, dark, or system theme.
+- Edit application settings in the main window, with per-game launch and stop controls.
 - Update through Velopack without manually reinstalling the app.
 
 ### How it works
 
 1. Add a game from the Steam library or manually.
 2. Select the game executable and the folder that contains its saves.
-3. Optionally limit the backup to one file or a file mask.
+3. Optionally limit the backup to one file or configure multiple include and exclude masks.
 4. Choose the backup interval and retention limits.
 5. Launch the game from SaveGuard, or enable watch mode for a game launched elsewhere.
-6. SaveGuard creates backups when the save files change and removes expired backups according to your limits.
-7. Restore any backup whenever the game is closed.
+6. Choose the backup destination in settings. SaveGuard creates and verifies archives
+   when save files change, and removes expired backups according to your limits.
+7. Restore a backup from the history. If a game is running, SaveGuard asks you to
+   confirm before proceeding.
 
 Before restoration, SaveGuard creates a backup of the current save state. It then replaces the save files with the selected archive.
 
@@ -73,11 +84,14 @@ SaveGuard stores its local data in:
 ├─ logs\
 └─ backups\
    └─ <Game>\
-      ├─ 2026-12-08_18-30-00.zip
+      ├─ 2026-12-08_18-30-00_+0700_auto.zip
       └─ quick.zip
 ```
 
-Configuration, logs, and backups remain on the computer. SaveGuard does not upload your save files or personal data. Internet access is only used for optional update checks.
+Configuration, logs, and backups remain on the computer. SaveGuard does not upload your
+save files or personal data. Internet access is only used for optional update checks.
+The backup folder can be changed in the app settings; configuration and logs remain
+under `%AppData%\SaveGuard\`.
 
 ### Development
 
@@ -96,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Build the installer and portable package:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0
 ```
 
 The release script publishes the app, packages it with Velopack, and writes output to `artifacts\releases\`.
@@ -104,8 +118,8 @@ The release script publishes the app, packages it with Velopack, and writes outp
 Publish a GitHub release by pushing a version tag:
 
 ```powers
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 The GitHub Actions workflow in `.github/workflows/release.yml` builds and publishes the installer, portable archive, and update package.
@@ -139,33 +153,46 @@ tools/
 Некоторые игры не умеют делать резервные копии самостоятельно или хранят только одно сохранение. Повреждённый или случайно перезаписанный файл может стоить часам игрового прогресса. SaveGuard работает вместе с игрой, копирует выбранные сохранения по заданному интервалу, хранит историю копий и позволяет вернуть прежнее состояние в несколько кликов.
 
 > SaveGuard — настольное приложение для Windows, написанное на C#, .NET 8 и WPF.
+>
+> Текущий релиз: **1.1.0**.
 
 ### Возможности
 
 - Поиск установленных игр в библиотеке Steam и запуск поддерживаемых игр.
 - Ручное добавление игры, если она не найдена в Steam.
-- Резервное копирование всей папки сохранений, одного файла, маски вида `*.sav` или последнего изменённого файла.
+- Резервное копирование всей папки, одного файла, последнего изменённого файла или
+  файлов по нескольким маскам включения и исключения.
 - Автоматические копии во время работы игры.
-- Настраиваемые интервал копирования и лимиты хранения.
-- Просмотр даты, времени, размера и причины создания копии.
+- Финальный бэкап после завершения игры; отклонение подозрительно маленьких и
+  нечитаемых архивов.
+- Настраиваемый интервал копирования и лимиты хранения.
+- Выбор папки для бэкапов; при смене существующие архивы переносятся.
+- Просмотр локальных даты и времени, размера и причины бэкапа; просмотр и сравнение содержимого ZIP.
 - Безопасное восстановление с предварительной копией текущего состояния.
-- Быстрое сохранение и восстановление одной кнопкой или глобальной горячей клавишей.
+- Быстрое сохранение в единственный слот `quick.zip` кнопкой или глобальной горячей
+  клавишей. SaveGuard не восстанавливает этот слот; загрузить его можно из игры,
+  если она поддерживает такой способ.
+- Экспорт и импорт профилей игр вместе с архивами бэкапов.
+- Поиск вероятных папок сохранений с предпросмотром перед выбором.
 - Опциональное отслеживание игры, запущенной не из SaveGuard.
 - Системные уведомления Windows о копиях, восстановлении, запуске игры и ошибках.
 - Сворачивание в трей и автозапуск с Windows по желанию.
 - Русский или английский интерфейс, а также режим языка системы.
 - Светлая, тёмная или системная тема оформления.
+- Встроенные настройки в главном окне и отдельные кнопки запуска/остановки в строке каждой игры.
 - Автоматическое обновление через Velopack.
 
 ### Как это работает
 
 1. Добавьте игру из библиотеки Steam или вручную.
 2. Выберите исполняемый файл игры и папку с сохранениями.
-3. При необходимости ограничьте копирование одним файлом или маской.
+3. При необходимости ограничьте копирование одним файлом или настройте маски включения и исключения.
 4. Задайте интервал копирования и лимиты хранения.
 5. Запустите игру через SaveGuard или включите режим наблюдения для запуска из другого приложения.
-6. SaveGuard создаёт копии при изменении сохранений и удаляет старые копии по вашим лимитам.
-7. Восстановите нужную копию, пока игра закрыта.
+6. При необходимости выберите папку для бэкапов. SaveGuard создаёт и проверяет архивы
+   при изменении сохранений, затем удаляет старые копии по вашим лимитам.
+7. Восстановите нужную копию из истории. Если игра запущена, SaveGuard попросит
+   подтвердить действие.
 
 Перед восстановлением SaveGuard создаёт копию текущего состояния сохранений, затем заменяет файлы содержимым выбранного архива.
 
@@ -194,11 +221,14 @@ SaveGuard хранит данные локально в папке:
 ├─ logs\
 └─ backups\
    └─ <Игра>\
-      ├─ 2026-12-08_18-30-00.zip
+      ├─ 2026-12-08_18-30-00_+0700_auto.zip
       └─ quick.zip
 ```
 
-Настройки, журналы и резервные копии остаются на компьютере. SaveGuard не загружает ваши сохранения или личные данные в интернет. Доступ к интернету нужен только для необязательной проверки обновлений.
+Настройки, журналы и резервные копии остаются на компьютере. SaveGuard не загружает
+ваши сохранения или личные данные в интернет. Доступ к интернету нужен только для
+необязательной проверки обновлений. Папку бэкапов можно изменить в настройках;
+при смене расположения существующие архивы переносятся.
 
 ### Разработка
 
@@ -217,7 +247,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Сборка установщика и портативного пакета:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.0
 ```
 
 Скрипт публикует приложение, упаковывает его через Velopack и сохраняет результаты в `artifacts\releases\`.
@@ -225,8 +255,8 @@ powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.0.0
 Публикация релиза на GitHub через тег версии:
 
 ```powers
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 GitHub Actions из `.github/workflows/release.yml` соберёт и опубликует установщик, портативный архив и пакет обновления.

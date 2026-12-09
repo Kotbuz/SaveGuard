@@ -20,6 +20,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private readonly ISteamLibraryScanner _steamScanner;
     private readonly IExecutableFinder _executableFinder;
     private readonly IBackupService _backupService;
+    private readonly ISaveFolderScanner _saveFolderScanner;
     private readonly IDialogService _dialogs;
     private readonly ILocalizationService _loc;
     private readonly ILogger<GameEditorViewModel> _logger;
@@ -43,6 +44,9 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
     [ObservableProperty]
     private string _fileFilter = string.Empty;
+
+    [ObservableProperty]
+    private string _fileExcludeFilter = string.Empty;
 
     [ObservableProperty]
     private string? _selectedSingleFile;
@@ -106,6 +110,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         ISteamLibraryScanner steamScanner,
         IExecutableFinder executableFinder,
         IBackupService backupService,
+        ISaveFolderScanner saveFolderScanner,
         IDialogService dialogs,
         ILocalizationService localization,
         ILogger<GameEditorViewModel> logger)
@@ -114,6 +119,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _steamScanner = steamScanner;
         _executableFinder = executableFinder;
         _backupService = backupService;
+        _saveFolderScanner = saveFolderScanner;
         _dialogs = dialogs;
         _loc = localization;
         _logger = logger;
@@ -125,6 +131,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _saveFolder = game.SaveFolder;
         _selectionMode = game.SelectionMode;
         _fileFilter = game.FileFilter ?? string.Empty;
+        _fileExcludeFilter = game.FileExcludeFilter ?? string.Empty;
         _selectedSingleFile = game.SingleFilePath;
         _backupIntervalMinutes = (int)Math.Max(1, game.BackupInterval.TotalMinutes);
         _maxBackups = game.MaxBackups;
@@ -198,6 +205,39 @@ public sealed partial class GameEditorViewModel : ObservableObject
         if (folder is not null)
         {
             SaveFolder = folder;
+        }
+    }
+
+    [RelayCommand]
+    private void FindSaveFolders()
+    {
+        try
+        {
+            var candidates = _saveFolderScanner.FindCandidates(Name, GameFolder);
+            foreach (var candidate in candidates)
+            {
+                var preview = _backupService.GetBackupFilePreview(new GameProfile
+                {
+                    SaveFolder = candidate,
+                    SelectionMode = SaveSelectionMode.WholeFolder,
+                });
+                var sample = string.Join(", ", preview.Take(3).Select(file => file.RelativePath));
+
+                if (_dialogs.Confirm(
+                        _loc.Format("SaveFolderCandidateConfirm", candidate, preview.Count, sample),
+                        _loc["SaveFolderCandidateTitle"]))
+                {
+                    SaveFolder = candidate;
+                    return;
+                }
+            }
+
+            _dialogs.ShowInfo(_loc["SaveFolderCandidateNone"]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка поиска папок сохранений");
+            _dialogs.ShowError(_loc.Format("SaveFolderSearchError", ex.Message));
         }
     }
 
@@ -310,6 +350,9 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _original.SaveFolder = SaveFolder.Trim();
         _original.SelectionMode = SelectionMode;
         _original.FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim();
+        _original.FileExcludeFilter = string.IsNullOrWhiteSpace(FileExcludeFilter)
+            ? null
+            : FileExcludeFilter.Trim();
         _original.SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile;
         _original.BackupInterval = TimeSpan.FromMinutes(Math.Max(1, BackupIntervalMinutes));
         _original.MaxBackups = Math.Max(0, MaxBackups);
@@ -354,6 +397,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
     partial void OnFileFilterChanged(string value) => RefreshPreview();
 
+    partial void OnFileExcludeFilterChanged(string value) => RefreshPreview();
+
     partial void OnSelectedSingleFileChanged(string? value) => RefreshPreview();
 
     private void UpdatePreview()
@@ -374,6 +419,9 @@ public sealed partial class GameEditorViewModel : ObservableObject
             SaveFolder = SaveFolder,
             SelectionMode = SelectionMode,
             FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim(),
+            FileExcludeFilter = string.IsNullOrWhiteSpace(FileExcludeFilter)
+                ? null
+                : FileExcludeFilter.Trim(),
             SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile,
         };
 

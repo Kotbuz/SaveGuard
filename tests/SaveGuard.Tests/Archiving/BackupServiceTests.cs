@@ -163,6 +163,34 @@ public sealed class BackupServiceTests : IDisposable
         var act = () => _service.CreateBackup(game, BackupReason.Auto);
 
         act.Should().Throw<SaveGuard.Core.BackupValidationException>();
+        Directory.EnumerateFiles(_paths.GetGameBackupsFolder(game.Id), "*.tmp")
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ValidateArchive_RejectsUnexpectedEntryList()
+    {
+        var archivePath = Path.Combine(_tempRoot, "invalid.zip");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry("actual.sav");
+        }
+
+        var act = () => BackupService.ValidateArchive(archivePath, new[] { "expected.sav" });
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage("*состав файлов не совпадает*");
+    }
+
+    [Fact]
+    public void ValidateArchive_RejectsUnreadableArchive()
+    {
+        var archivePath = Path.Combine(_tempRoot, "invalid.zip");
+        File.WriteAllText(archivePath, "not a zip archive");
+
+        var act = () => BackupService.ValidateArchive(archivePath, Array.Empty<string>());
+
+        act.Should().Throw<InvalidDataException>();
     }
 
     [Fact]

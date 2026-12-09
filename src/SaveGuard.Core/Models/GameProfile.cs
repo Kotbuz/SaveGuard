@@ -37,10 +37,13 @@ public sealed class GameProfile
     public SaveSelectionMode SelectionMode { get; set; } = SaveSelectionMode.LatestFile;
 
     /// <summary>
-    /// Маска файлов внутри папки сохранений (например, "*.sav").
+    /// Маски файлов, включаемые в бэкап через разделитель ';' (например, "*.sav;*.dat").
     /// Используется при <see cref="SaveSelectionMode.Filter"/>.
     /// </summary>
     public string? FileFilter { get; set; }
+
+    /// <summary>Маски имён файлов, исключаемых из бэкапа (разделитель ';').</summary>
+    public string? FileExcludeFilter { get; set; }
 
     /// <summary>
     /// Относительный путь одного файла внутри папки сохранений.
