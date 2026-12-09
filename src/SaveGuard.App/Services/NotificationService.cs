@@ -15,12 +15,17 @@ namespace SaveGuard.App.Services;
 public sealed class NotificationService : INotificationService
 {
     private readonly IConfigStore _configStore;
+    private readonly ILocalizationService _localization;
     private readonly ILogger<NotificationService> _logger;
     private bool _disposed;
 
-    public NotificationService(IConfigStore configStore, ILogger<NotificationService> logger)
+    public NotificationService(
+        IConfigStore configStore,
+        ILocalizationService localization,
+        ILogger<NotificationService> logger)
     {
         _configStore = configStore;
+        _localization = localization;
         _logger = logger;
     }
 
@@ -92,8 +97,8 @@ public sealed class NotificationService : INotificationService
         try
         {
             new ToastContentBuilder()
-                .AddText("SaveGuard — проверка")
-                .AddText("Если вы видите это уведомление, системные уведомления работают.")
+                .AddText(_localization["TestNotificationTitle"])
+                .AddText(_localization["TestNotificationMessage"])
                 .Show();
         }
         catch (Exception ex)

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Infrastructure.Archiving;
 using SaveGuard.Infrastructure.Config;
+using SaveGuard.Infrastructure.Localization;
 using SaveGuard.Infrastructure.Processes;
 using SaveGuard.Infrastructure.Startup;
 using SaveGuard.Infrastructure.Steam;
@@ -21,6 +22,7 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.AddSingleton<IAppPaths, AppPaths>();
         services.AddSingleton<IConfigStore, JsonConfigStore>();
+        services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddSingleton<ISteamLibraryScanner, SteamLibraryScanner>();
         services.AddSingleton<IExecutableFinder, ExecutableFinder>();
         services.AddSingleton<IBackupService, BackupService>();

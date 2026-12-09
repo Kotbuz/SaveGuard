@@ -22,20 +22,23 @@ public sealed class AppSettingsViewModelFactory : IAppSettingsViewModelFactory
     private readonly IStartupService _startupService;
     private readonly INotificationService _notifications;
     private readonly IUpdateService _updateService;
+    private readonly ILocalizationService _localization;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
     public AppSettingsViewModelFactory(
         IStartupService startupService,
         INotificationService notifications,
         IUpdateService updateService,
+        ILocalizationService localization,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
         _notifications = notifications;
         _updateService = updateService;
+        _localization = localization;
         _logger = logger;
     }
 
     public AppSettingsViewModel Create(AppSettings settings) =>
-        new(settings, _startupService, _notifications, _updateService, _logger);
+        new(settings, _startupService, _notifications, _updateService, _localization, _logger);
 }

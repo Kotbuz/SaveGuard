@@ -29,6 +29,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly INotificationService _notifications;
     private readonly IUpdateService _updateService;
     private readonly IThemeService _themeService;
+    private readonly ILanguageService _languageService;
+    private readonly ILocalizationService _loc;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainViewModel> _logger;
 
@@ -88,11 +90,15 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Есть ли выбранный бэкап.</summary>
     public bool HasSelectedBackup => SelectedBackup is not null;
 
+    /// <summary>Имя выбранной игры или локализованная заглушка.</summary>
+    public string SelectedGameName =>
+        SelectedGame?.Name ?? _loc["NoGameSelected"];
+
     /// <summary>Суммарный размер бэкапов выбранной игры (текстом).</summary>
     public string BackupsSummary =>
         Backups.Count == 0
-            ? "Бэкапов пока нет"
-            : $"Бэкапов: {Backups.Count} · {FormatSize(Backups.Sum(b => b.SizeBytes))}";
+            ? _loc["BackupsNone"]
+            : _loc.Format("BackupsCount", Backups.Count, FormatSize(Backups.Sum(b => b.SizeBytes)));
 
     /// <summary>Сворачивать ли окно в трей при закрытии.</summary>
     public bool MinimizeToTray => _settings.MinimizeToTray;
@@ -127,6 +133,8 @@ public sealed partial class MainViewModel : ObservableObject
         INotificationService notifications,
         IUpdateService updateService,
         IThemeService themeService,
+        ILanguageService languageService,
+        ILocalizationService localization,
         IDialogService dialogs,
         ILogger<MainViewModel> logger)
     {
@@ -144,11 +152,15 @@ public sealed partial class MainViewModel : ObservableObject
         _notifications = notifications;
         _updateService = updateService;
         _themeService = themeService;
+        _languageService = languageService;
+        _loc = localization;
         _dialogs = dialogs;
         _logger = logger;
 
         _settings = _configStore.Load();
         _watchModeEnabled = _settings.WatchModeEnabled;
+        _statusText = _loc["Ready"];
+        _lastActionText = _loc["NeverDone"];
         LoadGames();
 
         // Подписываемся на события запуска игры и планировщика.
@@ -182,11 +194,11 @@ public sealed partial class MainViewModel : ObservableObject
             var update = await _updateService.CheckForUpdatesAsync();
             if (update is not null)
             {
-                StatusText = $"Доступно обновление {update.Version}";
+                StatusText = _loc.Format("UpdateAvailable", update.Version);
                 _notifications.Notify(
                     NotificationCategory.GameLifecycle,
-                    "SaveGuard — доступно обновление",
-                    $"Версия {update.Version}. Откройте «Проверить обновления» для установки.",
+                    _loc["UpdateAvailableTitle"],
+                    _loc.Format("UpdateAvailableMessage", update.Version),
                     force: true);
             }
         }
@@ -216,6 +228,7 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.NotifyGameLifecycle = viewModel.NotifyGameLifecycle;
         _settings.CheckUpdatesOnStartup = viewModel.CheckUpdatesOnStartup;
         _settings.Theme = viewModel.Theme;
+        _settings.Language = viewModel.Language;
         _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
             ? null
             : viewModel.QuickBackupHotkey.Trim();
@@ -229,7 +242,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Не удалось изменить автозапуск");
-            _dialogs.ShowError($"Не удалось изменить автозапуск:\n{ex.Message}");
+            _dialogs.ShowError(_loc.Format("StartupErrorDialog", ex.Message));
         }
 
         WatchModeEnabled = _settings.WatchModeEnabled;
@@ -239,9 +252,12 @@ public sealed partial class MainViewModel : ObservableObject
         // Применяем тему (мгновенно отражается в интерфейсе).
         _themeService.Apply(_settings.Theme);
 
+        // Применяем язык.
+        _languageService.Apply(_settings.Language);
+
         SettingsApplied?.Invoke(this, EventArgs.Empty);
 
-        StatusText = "Настройки сохранены";
+        StatusText = _loc["SettingsSaved"];
     }
 
     /// <summary>Проверяет наличие обновлений и предлагает установить.</summary>
@@ -250,32 +266,30 @@ public sealed partial class MainViewModel : ObservableObject
     {
         IsBusy = true;
         IsActive = true;
-        StatusText = "Проверка обновлений...";
+        StatusText = _loc["CheckingUpdates"];
         try
         {
             var update = await _updateService.CheckForUpdatesAsync();
             if (update is null)
             {
-                StatusText = "Обновлений нет";
-                _dialogs.ShowInfo(
-                    $"У вас последняя версия ({_updateService.CurrentVersion}).");
+                StatusText = _loc["NoUpdates"];
+                _dialogs.ShowInfo(_loc.Format("LatestVersion", _updateService.CurrentVersion));
                 return;
             }
 
-            StatusText = $"Доступно обновление {update.Version}";
+            StatusText = _loc.Format("UpdateAvailable", update.Version);
             if (_dialogs.Confirm(
-                    $"Доступна новая версия {update.Version} (у вас {_updateService.CurrentVersion}).\n\n" +
-                    "Скачать и установить сейчас? Приложение перезапустится."))
+                    _loc.Format("UpdateConfirm", update.Version, _updateService.CurrentVersion)))
             {
-                StatusText = "Загрузка обновления...";
+                StatusText = _loc["UpdateDownloading"];
                 await _updateService.DownloadAndApplyAsync();
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка проверки обновлений");
-            _dialogs.ShowError($"Не удалось проверить обновления:\n{ex.Message}");
-            StatusText = "Ошибка проверки обновлений";
+            _dialogs.ShowError(_loc.Format("UpdateCheckError", ex.Message));
+            StatusText = _loc["UpdateCheckErrorStatus"];
         }
         finally
         {
@@ -325,9 +339,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (!_dialogs.Confirm(
-                $"Удалить игру \"{SelectedGame.Name}\" из списка?\n" +
-                "Файлы бэкапов на диске останутся."))
+        if (!_dialogs.Confirm(_loc.Format("ConfirmRemoveGame", SelectedGame.Name)))
         {
             return;
         }
@@ -354,7 +366,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Не удалось запустить игру");
-            _dialogs.ShowError($"Не удалось запустить игру:\n{ex.Message}");
+            _dialogs.ShowError(_loc.Format("LaunchError", ex.Message));
         }
     }
 
@@ -373,7 +385,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await RunBackupAsync(
             () => _backupService.CreateBackup(SelectedGame!, BackupReason.Manual),
-            "Бэкап создан");
+            "BackupCreated");
     }
 
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
@@ -381,7 +393,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await RunBackupAsync(
             () => _backupService.CreateQuickBackup(SelectedGame!),
-            "Быстрый бэкап создан",
+            "QuickBackupCreated",
             NotificationCategory.QuickBackup);
     }
 
@@ -394,13 +406,13 @@ public sealed partial class MainViewModel : ObservableObject
         var game = _runningGame ?? SelectedGame;
         if (game is null)
         {
-            StatusText = "Нет игры для быстрого бэкапа";
+            StatusText = _loc["NoGameForQuickBackup"];
             return;
         }
 
         await RunBackupAsync(
             () => _backupService.CreateQuickBackup(game),
-            "Быстрый бэкап создан",
+            "QuickBackupCreated",
             NotificationCategory.QuickBackup);
     }
 
@@ -412,7 +424,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (!_dialogs.Confirm($"Удалить бэкап от {SelectedBackup.CreatedUtc.ToLocalTime():g}?"))
+        if (!_dialogs.Confirm(_loc.Format("ConfirmDeleteBackup", SelectedBackup.CreatedUtc.ToLocalTime().ToString("g"))))
         {
             return;
         }
@@ -423,13 +435,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _historyService.Delete(SelectedBackup);
             RefreshHistory();
-            StatusText = "Бэкап удалён";
-            LastActionText = $"Удалён бэкап: {fileName}";
+            StatusText = _loc["BackupDeleted"];
+            LastActionText = _loc.Format("BackupDeletedLast", fileName);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка удаления бэкапа");
-            _dialogs.ShowError($"Не удалось удалить бэкап:\n{ex.Message}");
+            _dialogs.ShowError(_loc.Format("DeleteBackupError", ex.Message));
         }
     }
 
@@ -447,20 +459,14 @@ public sealed partial class MainViewModel : ObservableObject
         // Если игра запущена — предупреждаем, но не запрещаем восстановление.
         if (IsGameRunning)
         {
-            if (!_dialogs.Confirm(
-                    $"Игра \"{RunningGameName}\" сейчас запущена.\n\n" +
-                    "Перед восстановлением лучше выйти в главное меню игры или закрыть её — " +
-                    "иначе занятые файлы могут не перезаписаться.\n\n" +
-                    "Попробовать восстановить сейчас?"))
+            if (!_dialogs.Confirm(_loc.Format("RestoreGameRunning", RunningGameName)))
             {
                 return;
             }
         }
         else
         {
-            if (!_dialogs.Confirm(
-                    $"Восстановить сохранения из бэкапа от {when}?\n\n" +
-                    "Текущие сохранения будут сохранены отдельным страховочным бэкапом."))
+            if (!_dialogs.Confirm(_loc.Format("RestoreConfirm", when)))
             {
                 return;
             }
@@ -468,7 +474,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         IsBusy = true;
         IsActive = true;
-        StatusText = "Восстановление...";
+        StatusText = _loc["Restoring"];
         UpdateCommandStates();
 
         try
@@ -479,20 +485,17 @@ public sealed partial class MainViewModel : ObservableObject
             if (result.Success)
             {
                 StatusText = result.Message;
-                LastActionText = $"Восстановлено из {when} · файлов: {result.RestoredFileCount}";
+                LastActionText = _loc.Format("RestoredFrom", when, result.RestoredFileCount);
                 RefreshHistory();
 
                 _notifications.Notify(
                     NotificationCategory.Restore,
-                    "SaveGuard — восстановление",
-                    $"Восстановлено из бэкапа {when} · файлов: {result.RestoredFileCount}.");
+                    _loc["RestoreNotificationTitle"],
+                    _loc.Format("RestoreNotification", when, result.RestoredFileCount));
 
                 if (result.PreRestoreBackup is not null)
                 {
-                    _dialogs.ShowInfo(
-                        $"{result.Message}\n\n" +
-                        "Текущее состояние сохранено как страховочный бэкап — " +
-                        "при необходимости можно откатиться к нему.");
+                    _dialogs.ShowInfo(_loc.Format("RestoreSafetyInfo", result.Message));
                 }
                 else
                 {
@@ -501,19 +504,17 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else
             {
-                StatusText = "Восстановление не удалось";
-                LastActionText = "Ошибка восстановления";
+                StatusText = _loc["RestoreFailed"];
+                LastActionText = _loc["RestoreError"];
 
                 // Если файлы заняты — скорее всего виновата запущенная игра.
                 if (result.LikelyFileLocked)
                 {
-                    _dialogs.ShowError(
-                        "Не удалось восстановить сохранения — файлы заняты.\n\n" +
-                        "Закройте игру полностью и повторите восстановление.");
+                    _dialogs.ShowError(_loc["RestoreLocked"]);
                     _notifications.Notify(
                         NotificationCategory.Error,
-                        "SaveGuard — восстановление не удалось",
-                        "Файлы сохранений заняты. Закройте игру и повторите.",
+                        _loc["RestoreErrorTitle"],
+                        _loc["RestoreLockedShort"],
                         force: true);
                 }
                 else
@@ -521,7 +522,7 @@ public sealed partial class MainViewModel : ObservableObject
                     _dialogs.ShowError(result.Message);
                     _notifications.Notify(
                         NotificationCategory.Error,
-                        "SaveGuard — восстановление не удалось",
+                        _loc["RestoreErrorTitle"],
                         result.Message,
                         force: true);
                 }
@@ -530,12 +531,12 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка восстановления");
-            _dialogs.ShowError($"Не удалось восстановить сохранения:\n{ex.Message}");
-            StatusText = "Ошибка восстановления";
-            LastActionText = "Ошибка восстановления";
+            _dialogs.ShowError(_loc.Format("RestoreErrorDialog", ex.Message));
+            StatusText = _loc["RestoreError"];
+            LastActionText = _loc["RestoreError"];
             _notifications.Notify(
                 NotificationCategory.Error,
-                "SaveGuard — ошибка восстановления",
+                _loc["RestoreErrorNotifyTitle"],
                 ex.Message,
                 force: true);
         }
@@ -568,6 +569,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedGameChanged(GameProfile? value)
     {
         OnPropertyChanged(nameof(HasSelectedGame));
+        OnPropertyChanged(nameof(SelectedGameName));
         OnPropertyChanged(nameof(CanLaunchGame));
         LaunchGameCommand.NotifyCanExecuteChanged();
         CreateBackupCommand.NotifyCanExecuteChanged();
@@ -597,12 +599,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task RunBackupAsync(
         Func<BackupEntry> action,
-        string successMessage,
+        string successMessageKey,
         NotificationCategory? successCategory = null)
     {
         IsBusy = true;
         IsActive = true;
-        StatusText = "Создание бэкапа...";
+        StatusText = _loc["CreatingBackupStatus"];
         UpdateCommandStates();
 
         try
@@ -613,15 +615,16 @@ public sealed partial class MainViewModel : ObservableObject
             RefreshHistory();
             SelectedBackup = Backups.FirstOrDefault(b => b.ArchivePath == entry.ArchivePath);
 
+            var successMessage = _loc[successMessageKey];
             StatusText = $"{successMessage}: {Path.GetFileName(entry.ArchivePath)} ({FormatSize(entry.SizeBytes)})";
-            LastActionText = $"{successMessage} в {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
+            LastActionText = $"{successMessage} {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
 
             if (successCategory is { } category)
             {
-                var gameName = _runningGame?.Name ?? SelectedGame?.Name ?? "Игра";
+                var gameName = _runningGame?.Name ?? SelectedGame?.Name ?? _loc["NotificationTitle"];
                 _notifications.Notify(
                     category,
-                    "SaveGuard — быстрое сохранение",
+                    _loc["QuickBackupNotifyTitle"],
                     $"{gameName}: {DateTime.Now:HH:mm:ss} · {FormatSize(entry.SizeBytes)}");
             }
         }
@@ -629,19 +632,19 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _logger.LogWarning(ex, "Бэкап не создан");
             _dialogs.ShowError(ex.Message);
-            StatusText = "Бэкап не создан";
-            LastActionText = "Бэкап не создан";
+            StatusText = _loc["BackupNotCreated"];
+            LastActionText = _loc["BackupNotCreated"];
             _notifications.Notify(
-                NotificationCategory.Error, "SaveGuard — бэкап не создан", ex.Message, force: true);
+                NotificationCategory.Error, _loc["BackupNotCreatedTitle"], ex.Message, force: true);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка создания бэкапа");
-            _dialogs.ShowError($"Не удалось создать бэкап:\n{ex.Message}");
-            StatusText = "Ошибка бэкапа";
-            LastActionText = "Ошибка бэкапа";
+            _dialogs.ShowError(_loc.Format("BackupErrorDialog", ex.Message));
+            StatusText = _loc["BackupError"];
+            LastActionText = _loc["BackupError"];
             _notifications.Notify(
-                NotificationCategory.Error, "SaveGuard — ошибка бэкапа", ex.Message, force: true);
+                NotificationCategory.Error, _loc["BackupErrorTitle"], ex.Message, force: true);
         }
         finally
         {
@@ -658,8 +661,8 @@ public sealed partial class MainViewModel : ObservableObject
             _runningGame = game;
             IsGameRunning = true;
             RunningGameName = game.Name;
-            StatusText = $"Игра запущена: {game.Name}";
-            LastActionText = $"Игра \"{game.Name}\" запущена, автобэкапы включены";
+            StatusText = _loc.Format("GameStartedStatus", game.Name);
+            LastActionText = _loc.Format("GameStartedLast", game.Name);
 
             // Не перезапускаем планировщик, если он уже следит за этой же игрой
             // (например, сработали и лаунчер, и наблюдатель).
@@ -670,8 +673,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             _notifications.Notify(
                 NotificationCategory.GameLifecycle,
-                "SaveGuard",
-                $"Игра «{game.Name}» запущена — автобэкапы включены.");
+                _loc["NotificationTitle"],
+                _loc.Format("GameStartedNotify", game.Name));
         });
     }
 
@@ -683,14 +686,14 @@ public sealed partial class MainViewModel : ObservableObject
             _runningGame = null;
             IsGameRunning = false;
             RunningGameName = string.Empty;
-            StatusText = $"Игра завершена: {game.Name}";
-            LastActionText = $"Игра \"{game.Name}\" завершена, автобэкапы остановлены";
+            StatusText = _loc.Format("GameStoppedStatus", game.Name);
+            LastActionText = _loc.Format("GameStoppedLast", game.Name);
             RefreshHistory();
 
             _notifications.Notify(
                 NotificationCategory.GameLifecycle,
-                "SaveGuard",
-                $"Игра «{game.Name}» завершена — автобэкапы остановлены.");
+                _loc["NotificationTitle"],
+                _loc.Format("GameStoppedNotify", game.Name));
         });
     }
 
@@ -698,15 +701,15 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RunOnUi(() =>
         {
-            LastActionText = $"Автобэкап в {entry.CreatedUtc.ToLocalTime():HH:mm:ss} · {FormatSize(entry.SizeBytes)}";
-            StatusText = "Автоматический бэкап создан";
+            LastActionText = _loc.Format("AutoBackupLast", entry.CreatedUtc.ToLocalTime().ToString("HH:mm:ss"), FormatSize(entry.SizeBytes));
+            StatusText = _loc["AutoBackupStatus"];
             RefreshHistory();
 
-            var gameName = _runningGame?.Name ?? "Игра";
+            var gameName = _runningGame?.Name ?? _loc["NotificationTitle"];
             var time = entry.CreatedUtc.ToLocalTime().ToString("HH:mm:ss");
             _notifications.Notify(
                 NotificationCategory.AutoBackup,
-                "SaveGuard — автобэкап",
+                _loc["AutoBackupNotifyTitle"],
                 $"{gameName}: {time} · {FormatSize(entry.SizeBytes)}");
         });
     }
@@ -715,7 +718,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RunOnUi(() =>
         {
-            LastActionText = $"Сохранения не изменились — бэкап пропущен ({DateTime.Now:HH:mm:ss})";
+            LastActionText = _loc.Format("BackupSkippedLast", DateTime.Now.ToString("HH:mm:ss"));
         });
     }
 
@@ -723,12 +726,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RunOnUi(() =>
         {
-            StatusText = "Бэкап отклонён: размер подозрительно мал";
-            LastActionText = $"Бэкап отклонён ({DateTime.Now:HH:mm:ss})";
+            StatusText = _loc["BackupRejectedStatus"];
+            LastActionText = _loc.Format("BackupRejectedLast", DateTime.Now.ToString("HH:mm:ss"));
 
             _notifications.Notify(
                 NotificationCategory.Error,
-                "SaveGuard — бэкап отклонён",
+                _loc["BackupRejectedTitle"],
                 message,
                 force: true);
         });
@@ -788,7 +791,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Не удалось сохранить настройки");
-            _dialogs.ShowError($"Не удалось сохранить настройки:\n{ex.Message}");
+            _dialogs.ShowError(_loc.Format("SaveErrorDialog", ex.Message));
         }
     }
 

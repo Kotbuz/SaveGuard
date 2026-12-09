@@ -31,11 +31,22 @@ public partial class App : Application
         var version = typeof(App).Assembly.GetName().Version?.ToString() ?? "0.0.0";
         logger.LogInformation("SaveGuard запущен. Версия {Version}", version);
 
+        // Задаём локализацию для XAML-привязок и применяем язык интерфейса.
+        Services.Localization.Instance.SetService(_host.Services.GetRequiredService<ILocalizationService>());
+        var startupSettings = _host.Services.GetRequiredService<IConfigStore>().Load();
+        try
+        {
+            _host.Services.GetRequiredService<Services.ILanguageService>().Apply(startupSettings.Language);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Не удалось применить язык интерфейса");
+        }
+
         // Применяем тему оформления из настроек.
         try
         {
-            var settings = _host.Services.GetRequiredService<IConfigStore>().Load();
-            _host.Services.GetRequiredService<Services.IThemeService>().Apply(settings.Theme);
+            _host.Services.GetRequiredService<Services.IThemeService>().Apply(startupSettings.Theme);
         }
         catch (Exception ex)
         {
@@ -46,8 +57,11 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             logger.LogError(args.Exception, "Необработанное исключение в UI-потоке");
+            var localization = _host?.Services.GetService<ILocalizationService>();
             MessageBox.Show(
-                $"Произошла непредвиденная ошибка:\n{args.Exception.Message}",
+                localization is null
+                    ? $"Произошла непредвиденная ошибка:\n{args.Exception.Message}"
+                    : localization.Format("UnexpectedError", args.Exception.Message),
                 "SaveGuard",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);

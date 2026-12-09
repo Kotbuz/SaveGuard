@@ -15,6 +15,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     private readonly IStartupService _startupService;
     private readonly INotificationService _notifications;
     private readonly IUpdateService _updateService;
+    private readonly ILocalizationService _loc;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
     [ObservableProperty]
@@ -55,6 +56,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _theme = "System";
 
+    /// <summary>Язык интерфейса: "System", "ru" или "en".</summary>
+    [ObservableProperty]
+    private string _language = "System";
+
     /// <summary>Идёт ли сейчас ожидание нажатия клавиши.</summary>
     [ObservableProperty]
     private bool _isCapturingHotkey;
@@ -70,11 +75,13 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         IStartupService startupService,
         INotificationService notifications,
         IUpdateService updateService,
+        ILocalizationService localization,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
         _notifications = notifications;
         _updateService = updateService;
+        _loc = localization;
         _logger = logger;
 
         _watchModeEnabled = settings.WatchModeEnabled;
@@ -88,6 +95,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _quickBackupHotkey = settings.QuickBackupHotkey ?? string.Empty;
         _checkUpdatesOnStartup = settings.CheckUpdatesOnStartup;
         _theme = settings.Theme;
+        _language = settings.Language;
 
         // Текущее состояние автозапуска берём из реестра (источник истины).
         _startWithWindows = _startupService.IsEnabled;
@@ -95,9 +103,9 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     /// <summary>Текст на кнопке выбора горячей клавиши.</summary>
     public string HotkeyButtonText => IsCapturingHotkey
-        ? "Нажмите клавишу…"
+        ? _loc["PressKey"]
         : string.IsNullOrWhiteSpace(QuickBackupHotkey)
-            ? "Назначить клавишу"
+            ? _loc["AssignKey"]
             : QuickBackupHotkey;
 
     /// <summary>Начать ожидание нажатия клавиши.</summary>
@@ -142,16 +150,15 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         if (update is null)
         {
             System.Windows.MessageBox.Show(
-                $"У вас последняя версия ({_updateService.CurrentVersion}).",
-                "SaveGuard", System.Windows.MessageBoxButton.OK,
+                _loc.Format("LatestVersion", _updateService.CurrentVersion),
+                _loc["NotificationTitle"], System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Information);
             return;
         }
 
         var confirm = System.Windows.MessageBox.Show(
-            $"Доступна новая версия {update.Version} (у вас {_updateService.CurrentVersion}).\n\n" +
-            "Скачать и установить сейчас? Приложение перезапустится.",
-            "SaveGuard", System.Windows.MessageBoxButton.YesNo,
+            _loc.Format("UpdateConfirm", update.Version, _updateService.CurrentVersion),
+            _loc["NotificationTitle"], System.Windows.MessageBoxButton.YesNo,
             System.Windows.MessageBoxImage.Question);
 
         if (confirm == System.Windows.MessageBoxResult.Yes)

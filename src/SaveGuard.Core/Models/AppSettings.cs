@@ -57,6 +57,11 @@ public sealed class AppSettings
     /// </summary>
     public string Theme { get; set; } = "System";
 
+    /// <summary>
+    /// Язык интерфейса: "ru", "en" или "System" (по умолчанию — системный).
+    /// </summary>
+    public string Language { get; set; } = "System";
+
     /// <summary>Уровень логирования (Verbose, Debug, Information, Warning, Error).</summary>
     public string LogLevel { get; set; } = "Information";
 

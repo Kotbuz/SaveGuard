@@ -21,6 +21,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private readonly IExecutableFinder _executableFinder;
     private readonly IBackupService _backupService;
     private readonly IDialogService _dialogs;
+    private readonly ILocalizationService _loc;
     private readonly ILogger<GameEditorViewModel> _logger;
 
     private readonly GameProfile _original;
@@ -106,6 +107,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         IExecutableFinder executableFinder,
         IBackupService backupService,
         IDialogService dialogs,
+        ILocalizationService localization,
         ILogger<GameEditorViewModel> logger)
     {
         _original = game;
@@ -113,6 +115,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _executableFinder = executableFinder;
         _backupService = backupService;
         _dialogs = dialogs;
+        _loc = localization;
         _logger = logger;
 
         // Копируем значения профиля в редактируемые свойства.
@@ -131,6 +134,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _backupSizeTolerancePercent = game.BackupSizeTolerancePercent;
         _launchViaSteam = game.LaunchViaSteam;
         _steamAppId = game.SteamAppId ?? string.Empty;
+        _previewSummary = _loc["PreviewNoFolder"];
 
         if (!string.IsNullOrEmpty(_gameFolder))
         {
@@ -142,7 +146,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
     /// <summary>Заголовок окна (добавление или редактирование).</summary>
     public string WindowTitle =>
-        string.IsNullOrEmpty(_original.Name) ? "Добавить игру" : "Настройки игры";
+        string.IsNullOrEmpty(_original.Name) ? _loc["WindowAddGame"] : _loc["WindowSettings"];
 
     /// <summary>Показывать ли поле маски (режим «по маске»).</summary>
     public bool IsFilterMode => SelectionMode == SaveSelectionMode.Filter;
@@ -164,22 +168,20 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
             if (SteamGames.Count == 0)
             {
-                _dialogs.ShowInfo(
-                    "Игры в библиотеке Steam не найдены.\n" +
-                    "Можно указать папку игры вручную.");
+                _dialogs.ShowInfo(_loc["SteamNoneFound"]);
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка сканирования Steam");
-            _dialogs.ShowError($"Не удалось просканировать Steam:\n{ex.Message}");
+            _dialogs.ShowError(_loc.Format("SteamScanError", ex.Message));
         }
     }
 
     [RelayCommand]
     private void BrowseGameFolder()
     {
-        var folder = _dialogs.PickFolder("Выберите папку игры", GameFolder);
+        var folder = _dialogs.PickFolder(_loc["BrowseGameFolder"], GameFolder);
         if (folder is null)
         {
             return;
@@ -192,7 +194,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
     [RelayCommand]
     private void BrowseSaveFolder()
     {
-        var folder = _dialogs.PickFolder("Выберите папку сохранений", SaveFolder);
+        var folder = _dialogs.PickFolder(_loc["BrowseSaveFolder"], SaveFolder);
         if (folder is not null)
         {
             SaveFolder = folder;
@@ -203,8 +205,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private void BrowseExecutable()
     {
         var file = _dialogs.PickFile(
-            "Выберите исполняемый файл игры",
-            "Исполняемые файлы (*.exe)|*.exe",
+            _loc["BrowseExecutable"],
+            _loc["ExecutableFilter"],
             GameFolder);
 
         if (file is not null)
@@ -220,8 +222,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
     private void PickSaveFile()
     {
         var file = _dialogs.PickFile(
-            "Выберите файл сохранения",
-            "Все файлы (*.*)|*.*",
+            _loc["PickSaveFile"],
+            _loc["AllFilesFilter"],
             SaveFolder);
 
         if (file is null)
@@ -252,55 +254,51 @@ public sealed partial class GameEditorViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(Name))
         {
-            _dialogs.ShowError("Укажите название игры.");
+            _dialogs.ShowError(_loc["ErrNameRequired"]);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(ExecutablePath))
         {
-            _dialogs.ShowError("Укажите исполняемый файл игры.");
+            _dialogs.ShowError(_loc["ErrExeRequired"]);
             return;
         }
 
         if (LaunchViaSteam && string.IsNullOrWhiteSpace(SteamAppId))
         {
-            _dialogs.ShowError(
-                "Для запуска через Steam укажите Steam AppID.\n" +
-                "Его можно выбрать, добавив игру из библиотеки Steam.");
+            _dialogs.ShowError(_loc["ErrSteamIdRequired"]);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(SaveFolder))
         {
-            _dialogs.ShowError("Укажите папку сохранений.");
+            _dialogs.ShowError(_loc["ErrSaveFolderRequired"]);
             return;
         }
 
         if (SelectionMode == SaveSelectionMode.Filter && string.IsNullOrWhiteSpace(FileFilter))
         {
-            _dialogs.ShowError("Укажите маску файлов (например, *.sav) или выберите другой режим.");
+            _dialogs.ShowError(_loc["ErrFilterRequired"]);
             return;
         }
 
         if (SelectionMode == SaveSelectionMode.SingleFile && string.IsNullOrWhiteSpace(SelectedSingleFile))
         {
-            _dialogs.ShowError("Выберите файл сохранения.");
+            _dialogs.ShowError(_loc["ErrSingleFileRequired"]);
             return;
         }
 
         if (PreviewFiles.Count == 0)
         {
-            _dialogs.ShowError(
-                "По заданным условиям не найдено ни одного файла сохранений.\n" +
-                "Проверьте папку и режим выбора.");
+            _dialogs.ShowError(_loc["ErrNoFiles"]);
             return;
         }
 
         if (IsPreviewLarge && !_dialogs.Confirm(
-                $"Бэкап будет большим: {MainViewModel.FormatSize(PreviewTotalSize)} " +
-                $"({PreviewFiles.Count} файлов).\n" +
-                "Для игр с историей сохранений (например, Factorio) лучше выбрать " +
-                "«только последний файл» или «по маске».\n\nПродолжить?"))
+                _loc.Format(
+                    "LargeBackupConfirm",
+                    MainViewModel.FormatSize(PreviewTotalSize),
+                    PreviewFiles.Count)))
         {
             return;
         }
@@ -364,7 +362,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(SaveFolder) || !Directory.Exists(SaveFolder))
         {
-            PreviewSummary = "Папка сохранений не выбрана или не существует";
+            PreviewSummary = _loc["PreviewNoFolder"];
             PreviewTotalSize = 0;
             IsPreviewLarge = false;
             return;
@@ -389,8 +387,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         IsPreviewLarge = PreviewTotalSize > LargeBackupThresholdBytes;
 
         PreviewSummary = files.Count == 0
-            ? "Файлы сохранений не найдены"
-            : $"В бэкап войдёт файлов: {files.Count} ({MainViewModel.FormatSize(PreviewTotalSize)})";
+            ? _loc["PreviewNone"]
+            : _loc.Format("PreviewSummary", files.Count, MainViewModel.FormatSize(PreviewTotalSize));
     }
 
     private void RefreshExecutableCandidates()

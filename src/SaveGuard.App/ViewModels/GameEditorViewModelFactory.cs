@@ -14,6 +14,7 @@ public sealed class GameEditorViewModelFactory : IGameEditorViewModelFactory
     private readonly IExecutableFinder _executableFinder;
     private readonly IBackupService _backupService;
     private readonly IDialogService _dialogs;
+    private readonly ILocalizationService _localization;
     private readonly ILogger<GameEditorViewModel> _logger;
 
     public GameEditorViewModelFactory(
@@ -21,15 +22,17 @@ public sealed class GameEditorViewModelFactory : IGameEditorViewModelFactory
         IExecutableFinder executableFinder,
         IBackupService backupService,
         IDialogService dialogs,
+        ILocalizationService localization,
         ILogger<GameEditorViewModel> logger)
     {
         _steamScanner = steamScanner;
         _executableFinder = executableFinder;
         _backupService = backupService;
         _dialogs = dialogs;
+        _localization = localization;
         _logger = logger;
     }
 
     public GameEditorViewModel Create(GameProfile game) =>
-        new(game, _steamScanner, _executableFinder, _backupService, _dialogs, _logger);
+        new(game, _steamScanner, _executableFinder, _backupService, _dialogs, _localization, _logger);
 }

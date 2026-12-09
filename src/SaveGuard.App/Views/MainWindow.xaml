@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:SaveGuard.App.ViewModels"
         xmlns:views="clr-namespace:SaveGuard.App.Views"
+        xmlns:svc="clr-namespace:SaveGuard.App.Services"
+        xmlns:loc="clr-namespace:SaveGuard.App.Services"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -42,7 +44,7 @@
                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="SaveGuard" Foreground="{DynamicResource FgOnHeader}"
                                FontSize="16" FontWeight="SemiBold" />
-                    <TextBlock Text="Защита сохранений игр"
+                    <TextBlock Text="{loc:Loc AppSubtitle}"
                                Foreground="{DynamicResource FgOnHeaderSubtle}" FontSize="11" />
                 </StackPanel>
             </StackPanel>
@@ -57,18 +59,18 @@
 
             <!-- Левая панель: список игр -->
             <DockPanel Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top" Text="Игры" FontSize="15"
+                <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Games}" FontSize="15"
                            FontWeight="SemiBold" Margin="2,0,0,8" />
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                    <CheckBox Content="Режим наблюдения"
+                    <CheckBox Content="{loc:Loc WatchMode}"
                               IsChecked="{Binding WatchModeEnabled}"
                               Margin="0,0,0,10"
-                              ToolTip="Ловить игру, даже если она запущена не через SaveGuard (например, из Steam)." />
+                              ToolTip="{loc:Loc WatchModeTooltip}" />
                     <WrapPanel Orientation="Horizontal">
-                        <Button Content="Добавить" Command="{Binding AddGameCommand}" Margin="0,0,6,6" />
-                        <Button Content="Изменить" Command="{Binding EditGameCommand}" Margin="0,0,6,6"
+                        <Button Content="{loc:Loc Add}" Command="{Binding AddGameCommand}" Margin="0,0,6,6" />
+                        <Button Content="{loc:Loc Edit}" Command="{Binding EditGameCommand}" Margin="0,0,6,6"
                                 IsEnabled="{Binding HasSelectedGame}" />
-                        <Button Content="Удалить" Command="{Binding RemoveGameCommand}" Margin="0,0,0,6"
+                        <Button Content="{loc:Loc Remove}" Command="{Binding RemoveGameCommand}" Margin="0,0,0,6"
                                 IsEnabled="{Binding HasSelectedGame}" />
                     </WrapPanel>
                 </StackPanel>
@@ -94,28 +96,28 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0">
-                    <TextBlock Text="{Binding SelectedGame.Name, FallbackValue='Игра не выбрана'}"
+                    <TextBlock Text="{Binding SelectedGameName}"
                                FontSize="16" FontWeight="SemiBold" />
                     <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource FgSecondary}"
                                TextTrimming="CharacterEllipsis">
-                        <Run Text="Сохранения: " />
+                        <Run Text="{loc:Loc SavesLabel}" />
                         <Run Text="{Binding SelectedGame.SaveFolder, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
 
                 <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12">
-                    <Button Content="▶ Играть" Command="{Binding LaunchGameCommand}"
+                    <Button Content="{loc:Loc Play}" Command="{Binding LaunchGameCommand}"
                             Style="{StaticResource AccentButton}" Margin="0,0,6,6" />
-                    <Button Content="■ Остановить" Command="{Binding StopGameCommand}" Margin="0,0,6,6" />
-                    <Button Content="Сделать бэкап" Command="{Binding CreateBackupCommand}" Margin="0,0,6,6" />
-                    <Button Content="Быстрый бэкап" Command="{Binding CreateQuickBackupCommand}" Margin="0,0,6,6" />
-                    <Button Content="Восстановить" Command="{Binding RestoreBackupCommand}"
+                    <Button Content="{loc:Loc Stop}" Command="{Binding StopGameCommand}" Margin="0,0,6,6" />
+                    <Button Content="{loc:Loc MakeBackup}" Command="{Binding CreateBackupCommand}" Margin="0,0,6,6" />
+                    <Button Content="{loc:Loc QuickBackup}" Command="{Binding CreateQuickBackupCommand}" Margin="0,0,6,6" />
+                    <Button Content="{loc:Loc Restore}" Command="{Binding RestoreBackupCommand}"
                             Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
-                    <Button Content="Удалить бэкап" Command="{Binding DeleteBackupCommand}"
+                    <Button Content="{loc:Loc DeleteBackup}" Command="{Binding DeleteBackupCommand}"
                             Margin="0,0,6,6" IsEnabled="{Binding HasSelectedBackup}" />
-                    <Button Content="Обновить" Command="{Binding RefreshHistoryCommand}" Margin="0,0,6,6" />
-                    <Button Content="Проверить обновления" Command="{Binding CheckUpdatesCommand}" Margin="0,0,6,6" />
-                    <Button Content="Настройки" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,6" />
+                    <Button Content="{loc:Loc Refresh}" Command="{Binding RefreshHistoryCommand}" Margin="0,0,6,6" />
+                    <Button Content="{loc:Loc CheckUpdates}" Command="{Binding CheckUpdatesCommand}" Margin="0,0,6,6" />
+                    <Button Content="{loc:Loc Settings}" Command="{Binding OpenSettingsCommand}" Margin="0,0,0,6" />
                 </WrapPanel>
 
                 <DockPanel Grid.Row="2">
@@ -128,9 +130,9 @@
                             <Ellipse Width="10" Height="10" Fill="{DynamicResource Success}" VerticalAlignment="Center" />
                             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource FgPrimary}">
-                                <Run Text="Игра запущена: " />
+                                <Run Text="{loc:Loc GameRunning}" />
                                 <Run Text="{Binding RunningGameName, Mode=OneWay}" FontWeight="SemiBold" />
-                                <Run Text=" — автоматические бэкапы активны" />
+                                <Run Text="{loc:Loc AutoBackupsActive}" />
                             </TextBlock>
                         </StackPanel>
                     </Border>
@@ -159,13 +161,13 @@
                                   Background="Transparent" BorderThickness="0"
                                   RowHeaderWidth="0">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Дата и время" Width="180"
-                                                    Binding="{Binding CreatedUtc, StringFormat=dd.MM.yyyy HH:mm:ss, ConverterCulture=ru-RU}" />
-                                <DataGridTextColumn Header="Тип" Width="120"
-                                                    Binding="{Binding Reason}" />
-                                <DataGridTextColumn Header="Размер" Width="100"
+                                <DataGridTextColumn Header="{loc:Loc ColDateTime}" Width="180"
+                                                    Binding="{Binding CreatedUtc, StringFormat=dd.MM.yyyy HH:mm:ss}" />
+                                <DataGridTextColumn Header="{loc:Loc ColType}" Width="120"
+                                                    Binding="{Binding Reason, Converter={x:Static svc:LocalizeEnumConverter.Instance}}" />
+                                <DataGridTextColumn Header="{loc:Loc ColSize}" Width="100"
                                                     Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
-                                <DataGridTextColumn Header="Файл" Width="*"
+                                <DataGridTextColumn Header="{loc:Loc ColFile}" Width="*"
                                                     Binding="{Binding ArchivePath}" />
                             </DataGrid.Columns>
                         </DataGrid>
@@ -181,7 +183,7 @@
                 <Ellipse Style="{StaticResource ActivityDot}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource FgPrimary}" />
-                <TextBlock Text="Создание бэкапа..." Margin="16,0,0,0" VerticalAlignment="Center"
+                <TextBlock Text="{loc:Loc CreatingBackup}" Margin="16,0,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource Success}"
                            Visibility="{Binding IsBusy, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}" />
             </StackPanel>

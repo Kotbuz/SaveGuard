@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using SaveGuard.Core.Abstractions;
 using SaveGuard.App.Services;
 using SaveGuard.App.ViewModels;
 
@@ -12,14 +13,19 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private readonly ITrayService _trayService;
+    private readonly ILocalizationService _loc;
     private readonly HotkeyService _hotkeyService;
     private bool _allowClose;
 
-    public MainWindow(MainViewModel viewModel, ITrayService trayService)
+    public MainWindow(
+        MainViewModel viewModel,
+        ITrayService trayService,
+        ILocalizationService localization)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _trayService = trayService;
+        _loc = localization;
         DataContext = viewModel;
 
         _trayService.OpenRequested += (_, _) => RestoreFromTray();
@@ -49,7 +55,7 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(hotkey) && !ok)
         {
-            _viewModel.StatusText = $"Горячая клавиша \"{hotkey}\" недоступна";
+            _viewModel.StatusText = _loc.Format("HotkeyUnavailable", hotkey);
         }
     }
 
