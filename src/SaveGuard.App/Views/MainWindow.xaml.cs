@@ -88,6 +88,14 @@ public partial class MainWindow : Window
     /// <summary>Тихая проверка обновлений при запуске (после показа окна).</summary>
     public Task RunStartupUpdateCheckAsync() => _viewModel.CheckUpdatesOnStartupAsync();
 
+    /// <summary>Показывает значок в трее без открытия главного окна.</summary>
+    public void StartHiddenInTray()
+    {
+        _trayService.Show();
+        Show();
+        Hide();
+    }
+
     private void ExitApplication()
     {
         _allowClose = true;

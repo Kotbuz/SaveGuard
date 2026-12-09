@@ -14,6 +14,9 @@ public interface IAppPaths
     /// <summary>Папка с архивами бэкапов.</summary>
     string BackupsFolder { get; }
 
+    /// <summary>Устанавливает папку архивов бэкапов; false означает, что папка недоступна.</summary>
+    bool SetBackupsFolder(string? folder);
+
     /// <summary>Путь к файлу конфигурации config.json.</summary>
     string ConfigFilePath { get; }
 

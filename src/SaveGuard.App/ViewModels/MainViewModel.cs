@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using SaveGuard.App.Services;
+using SaveGuard.Core;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
@@ -30,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IUpdateService _updateService;
     private readonly IThemeService _themeService;
     private readonly ILanguageService _languageService;
+    private readonly IAppPaths _appPaths;
     private readonly ILocalizationService _loc;
     private readonly IDialogService _dialogs;
     private readonly ILogger<MainViewModel> _logger;
@@ -134,6 +136,7 @@ public sealed partial class MainViewModel : ObservableObject
         IUpdateService updateService,
         IThemeService themeService,
         ILanguageService languageService,
+        IAppPaths appPaths,
         ILocalizationService localization,
         IDialogService dialogs,
         ILogger<MainViewModel> logger)
@@ -153,6 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
         _updateService = updateService;
         _themeService = themeService;
         _languageService = languageService;
+        _appPaths = appPaths;
         _loc = localization;
         _dialogs = dialogs;
         _logger = logger;
@@ -229,9 +233,16 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.CheckUpdatesOnStartup = viewModel.CheckUpdatesOnStartup;
         _settings.Theme = viewModel.Theme;
         _settings.Language = viewModel.Language;
+        _settings.StartInTray = viewModel.StartInTray;
         _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
             ? null
             : viewModel.QuickBackupHotkey.Trim();
+
+        if (!_appPaths.SetBackupsFolder(viewModel.BackupsFolder))
+        {
+            _dialogs.ShowError(_loc.Format("ErrBackupsFolder", viewModel.BackupsFolder));
+        }
+        _settings.BackupRootFolder = _appPaths.BackupsFolder;
 
         // Автозапуск — источник истины реестр.
         try
@@ -694,6 +705,40 @@ public sealed partial class MainViewModel : ObservableObject
                 NotificationCategory.GameLifecycle,
                 _loc["NotificationTitle"],
                 _loc.Format("GameStoppedNotify", game.Name));
+        });
+
+        if (!game.Enabled)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var entry = _backupService.CreateBackup(game, BackupReason.Auto);
+                RunOnUi(() =>
+                {
+                    StatusText = _loc["FinalBackupCreated"];
+                    LastActionText = _loc.Format(
+                        "FinalBackupLast",
+                        DateTime.Now.ToString("HH:mm:ss"),
+                        FormatSize(entry.SizeBytes));
+                    RefreshHistory();
+                });
+            }
+            catch (BackupValidationException ex)
+            {
+                _logger.LogWarning(ex, "Финальный бэкап отклонён для {Game}", game.Name);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogDebug(ex, "Финальный бэкап пропущен для {Game}", game.Name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Не удалось создать финальный бэкап для {Game}", game.Name);
+            }
         });
     }
 

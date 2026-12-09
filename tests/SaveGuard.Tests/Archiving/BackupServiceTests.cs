@@ -198,6 +198,34 @@ public sealed class BackupServiceTests : IDisposable
         File.Exists(entry.ArchivePath).Should().BeTrue();
     }
 
+    [Fact]
+    public void CreateBackup_MedianValidationIgnoresSingleOutlier()
+    {
+        var game = NewGame();
+        game.MaxBackups = 0;
+        game.MaxAgeDays = 0;
+        game.ValidateBackupSize = true;
+        game.BackupSizeTolerancePercent = 30;
+
+        var savePath = Path.Combine(_savesFolder, "slot1.sav");
+        for (var i = 0; i < 3; i++)
+        {
+            File.WriteAllBytes(savePath, RandomBytes(200_000));
+            _service.CreateBackup(game, BackupReason.Auto);
+            Thread.Sleep(1100);
+        }
+
+        File.WriteAllBytes(savePath, RandomBytes(1_000_000));
+        _service.CreateBackup(game, BackupReason.Auto);
+        Thread.Sleep(1100);
+
+        File.WriteAllBytes(savePath, RandomBytes(150_000));
+
+        var act = () => _service.CreateBackup(game, BackupReason.Auto);
+
+        act.Should().NotThrow();
+    }
+
     private static byte[] RandomBytes(int count)
     {
         var buffer = new byte[count];

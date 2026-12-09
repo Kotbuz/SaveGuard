@@ -179,8 +179,8 @@ public sealed class BackupService : IBackupService
     }
 
     /// <summary>
-    /// Проверяет, что размер нового архива не слишком мал по сравнению со средним
-    /// размером прошлых бэкапов игры. Бэкап меньше среднего более чем на
+    /// Проверяет, что размер нового архива не слишком мал по сравнению с медианой
+    /// размеров прошлых бэкапов игры. Бэкап меньше медианы более чем на
     /// <see cref="GameProfile.BackupSizeTolerancePercent"/> процентов считается
     /// некорректным (вероятно, сохранение ещё записывалось или выбран не тот файл).
     /// </summary>
@@ -206,21 +206,26 @@ public sealed class BackupService : IBackupService
             return;
         }
 
-        var average = (long)sizes.Average();
+        sizes.Sort();
+        var count = sizes.Count;
+        var median = count % 2 == 1
+            ? sizes[count / 2]
+            : (sizes[(count / 2) - 1] / 2) + (sizes[count / 2] / 2)
+              + ((sizes[(count / 2) - 1] % 2 + sizes[count / 2] % 2) / 2);
         var tolerance = Math.Max(0, game.BackupSizeTolerancePercent);
-        var threshold = average * (100 - tolerance) / 100;
+        var threshold = median * (100 - tolerance) / 100;
 
         if (newSize < threshold)
         {
-            var percent = average > 0 ? (int)(100 - (newSize * 100 / average)) : 0;
+            var percent = median > 0 ? (int)(100 - (newSize * 100 / median)) : 0;
             _logger.LogWarning(
-                "Бэкап игры {Game} отклонён: размер {Size} байт меньше среднего {Average} " +
+                "Бэкап игры {Game} отклонён: размер {Size} байт меньше медианы {Median} " +
                 "на {Percent}% (порог {Tolerance}%)",
-                game.Name, newSize, average, percent, tolerance);
+                game.Name, newSize, median, percent, tolerance);
 
             throw new BackupValidationException(
                 $"Бэкап выглядит некорректным: размер {FormatSize(newSize)} " +
-                $"намного меньше обычного (в среднем {FormatSize(average)}, " +
+                $"намного меньше обычного (медиана {FormatSize(median)}, " +
                 $"на {percent}% меньше). Похоже, сохранение ещё записывается или " +
                 $"выбран не тот файл. Бэкап не создан.");
         }

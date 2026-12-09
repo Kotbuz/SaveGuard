@@ -38,6 +38,7 @@ public sealed class JsonConfigStoreTests : IDisposable
         {
             LogLevel = "Debug",
             WatchModeEnabled = true,
+            StartInTray = true,
             Games =
             {
                 new GameProfile
@@ -55,6 +56,7 @@ public sealed class JsonConfigStoreTests : IDisposable
 
         loaded.LogLevel.Should().Be("Debug");
         loaded.WatchModeEnabled.Should().BeTrue();
+        loaded.StartInTray.Should().BeTrue();
         loaded.Games.Should().HaveCount(1);
         loaded.Games[0].Name.Should().Be("Test Game");
         loaded.Games[0].BackupInterval.Should().Be(TimeSpan.FromMinutes(15));

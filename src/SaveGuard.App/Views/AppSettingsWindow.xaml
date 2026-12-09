@@ -32,6 +32,10 @@
                           IsChecked="{Binding MinimizeToTray}"
                         Margin="0,0,0,10"/>
 
+                <CheckBox Content="{loc:Loc StartInTray}"
+                          IsChecked="{Binding StartInTray}"
+                        Margin="0,0,0,10"/>
+
                 <CheckBox Content="{loc:Loc WatchModeLabel}"
                           IsChecked="{Binding WatchModeEnabled}"
                         Margin="0,0,0,14"/>
@@ -71,6 +75,26 @@
                                         Tag="en"/>
                             </ComboBox>
                         </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- Хранение -->
+                <GroupBox Header="{loc:Loc GroupStorage}"
+                        Padding="10"
+                        Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Loc BackupsFolderLabel}"
+                                   Margin="0,0,0,6"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Content="{loc:Loc Browse}"
+                                    Command="{Binding BrowseBackupsFolderCommand}"
+                                    Padding="8,4"
+                                    Margin="8,0,0,0"/>
+                            <TextBox Text="{Binding BackupsFolder, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{loc:Loc BackupsFolderTooltip}"
+                                     IsReadOnly="True"/>
+                        </DockPanel>
                     </StackPanel>
                 </GroupBox>
 

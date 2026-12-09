@@ -34,6 +34,16 @@ public partial class App : Application
         // Задаём локализацию для XAML-привязок и применяем язык интерфейса.
         Services.Localization.Instance.SetService(_host.Services.GetRequiredService<ILocalizationService>());
         var startupSettings = _host.Services.GetRequiredService<IConfigStore>().Load();
+        var appPaths = _host.Services.GetRequiredService<IAppPaths>();
+        if (!appPaths.SetBackupsFolder(startupSettings.BackupRootFolder))
+        {
+            startupSettings.BackupRootFolder = appPaths.BackupsFolder;
+            _host.Services.GetRequiredService<IConfigStore>().Save(startupSettings);
+        }
+        else
+        {
+            startupSettings.BackupRootFolder = appPaths.BackupsFolder;
+        }
         try
         {
             _host.Services.GetRequiredService<Services.ILanguageService>().Apply(startupSettings.Language);
@@ -69,7 +79,14 @@ public partial class App : Application
         };
 
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-        mainWindow.Show();
+        if (startupSettings.StartInTray)
+        {
+            mainWindow.StartHiddenInTray();
+        }
+        else
+        {
+            mainWindow.Show();
+        }
 
         // Тихая проверка обновлений при запуске (если включена в настройках).
         _ = mainWindow.RunStartupUpdateCheckAsync();

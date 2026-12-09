@@ -78,7 +78,7 @@ internal static class LocalizationStrings
         ["ValidateSize"] = "Проверять размер бэкапа (отклонять подозрительно маленькие)",
         ["ValidateSizeTooltip"] = "Если новая копия резко меньше обычной — не сохранять её.",
         ["ToleranceLabel"] = "Допуск (%):",
-        ["ToleranceTooltip"] = "Насколько новый бэкап может быть меньше среднего, прежде чем будет отклонён. По умолчанию 30%.",
+        ["ToleranceTooltip"] = "Насколько новый бэкап может быть меньше медианы прошлых копий, прежде чем будет отклонён. По умолчанию 30%.",
         ["EnabledLabel"] = "Игра включена (делать бэкапы)",
 
         // Настройки
@@ -98,6 +98,10 @@ internal static class LocalizationStrings
         ["GroupStorage"] = "Хранение",
         ["BackupsFolderLabel"] = "Папка бэкапов:",
         ["BackupsFolderTooltip"] = "Куда сохраняются копии. При смене существующие бэкапы переносятся в новую папку.",
+        ["StartInTray"] = "Запускать SaveGuard сразу в трее",
+        ["BrowseBackupsFolder"] = "Выберите папку для бэкапов",
+        ["FinalBackupCreated"] = "Финальный бэкап при выходе из игры создан",
+        ["FinalBackupLast"] = "Финальный бэкап в {0} · {1}",
         ["GroupNotifications"] = "Уведомления",
         ["NotificationsEnabled"] = "Показывать системные уведомления Windows",
         ["NotifyAuto"] = "Автоматический бэкап",
@@ -279,7 +283,7 @@ internal static class LocalizationStrings
         ["ValidateSize"] = "Validate backup size (reject suspiciously small ones)",
         ["ValidateSizeTooltip"] = "If a new copy is much smaller than usual, it won't be saved.",
         ["ToleranceLabel"] = "Tolerance (%):",
-        ["ToleranceTooltip"] = "How much smaller a new backup may be than average before it's rejected. Default is 30%.",
+        ["ToleranceTooltip"] = "How much smaller a new backup may be than the median of previous copies before it is rejected. Default is 30%.",
         ["EnabledLabel"] = "Game enabled (make backups)",
 
         // Settings
@@ -299,6 +303,10 @@ internal static class LocalizationStrings
         ["GroupStorage"] = "Storage",
         ["BackupsFolderLabel"] = "Backups folder:",
         ["BackupsFolderTooltip"] = "Where copies are stored. When changed, existing backups are moved to the new folder.",
+        ["StartInTray"] = "Start SaveGuard in the tray",
+        ["BrowseBackupsFolder"] = "Choose a backups folder",
+        ["FinalBackupCreated"] = "Final backup created after the game exited",
+        ["FinalBackupLast"] = "Final backup at {0} · {1}",
         ["GroupNotifications"] = "Notifications",
         ["NotificationsEnabled"] = "Show Windows system notifications",
         ["NotifyAuto"] = "Automatic backup",

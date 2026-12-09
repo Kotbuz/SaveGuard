@@ -15,6 +15,8 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     private readonly IStartupService _startupService;
     private readonly INotificationService _notifications;
     private readonly IUpdateService _updateService;
+    private readonly IDialogService _dialogs;
+    private readonly IAppPaths _appPaths;
     private readonly ILocalizationService _loc;
     private readonly ILogger<AppSettingsViewModel> _logger;
 
@@ -26,6 +28,12 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _minimizeToTray = true;
+
+    [ObservableProperty]
+    private bool _startInTray;
+
+    [ObservableProperty]
+    private string _backupsFolder = string.Empty;
 
     [ObservableProperty]
     private bool _notificationsEnabled = true;
@@ -75,17 +83,23 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         IStartupService startupService,
         INotificationService notifications,
         IUpdateService updateService,
+        IDialogService dialogs,
+        IAppPaths appPaths,
         ILocalizationService localization,
         ILogger<AppSettingsViewModel> logger)
     {
         _startupService = startupService;
         _notifications = notifications;
         _updateService = updateService;
+        _dialogs = dialogs;
+        _appPaths = appPaths;
         _loc = localization;
         _logger = logger;
 
         _watchModeEnabled = settings.WatchModeEnabled;
         _minimizeToTray = settings.MinimizeToTray;
+        _startInTray = settings.StartInTray;
+        _backupsFolder = settings.BackupRootFolder;
         _notificationsEnabled = settings.NotificationsEnabled;
         _notifyAutoBackup = settings.NotifyAutoBackup;
         _notifyQuickBackup = settings.NotifyQuickBackup;
@@ -138,6 +152,21 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     /// <summary>Показать тестовое системное уведомление.</summary>
     [RelayCommand]
     private void TestNotification() => _notifications.ShowTest();
+
+    [RelayCommand]
+    private void BrowseBackupsFolder()
+    {
+        var folder = _dialogs.PickFolder(
+            _loc["BrowseBackupsFolder"],
+            string.IsNullOrWhiteSpace(BackupsFolder)
+                ? _appPaths.BackupsFolder
+                : BackupsFolder);
+
+        if (folder is not null)
+        {
+            BackupsFolder = folder;
+        }
+    }
 
     /// <summary>Текущая версия приложения (для отображения).</summary>
     public string AppVersion => _updateService.CurrentVersion;

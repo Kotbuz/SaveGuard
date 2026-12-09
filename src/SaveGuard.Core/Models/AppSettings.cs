@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>Свёртывать окно в трей вместо закрытия.</summary>
     public bool MinimizeToTray { get; set; } = true;
 
+    /// <summary>Запускать приложение сразу в трее без показа главного окна.</summary>
+    public bool StartInTray { get; set; }
+
     /// <summary>
     /// Показывать системные уведомления Windows (мастер-переключатель).
     /// По умолчанию включено.
