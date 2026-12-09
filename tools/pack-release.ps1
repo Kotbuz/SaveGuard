@@ -5,7 +5,7 @@
 #   - SaveGuard-win-Portable.zip (portable)
 #   - *.nupkg, RELEASES, *.json  (files used for auto-update)
 #
-# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 1.0.0
+# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 1.1.1
 
 param(
     [Parameter(Mandatory = $true)]
