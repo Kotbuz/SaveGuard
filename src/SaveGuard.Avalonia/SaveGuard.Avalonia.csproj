@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../SaveGuard.Infrastructure/Localization/LocalizationStrings.cs" Link="Resources/LocalizationStrings.cs" />
+    <AvaloniaResource Include="../SaveGuard.App/saveguard.ico" Link="Resources/saveguard.ico" />
     <ProjectReference Include="..\SaveGuard.Core\SaveGuard.Core.csproj" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />

@@ -1,0 +1,144 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:preview="using:SaveGuard.Desktop.Preview"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SaveGuard.Desktop.Views.GameEditorWindow"
+        Width="680" Height="680" MinWidth="610" MinHeight="480"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16" RowSpacing="12" Background="{DynamicResource BgWindow}">
+        <Border Classes="panel">
+            <Grid ColumnDefinitions="144,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                <TextBlock Classes="heading" Grid.ColumnSpan="3" Text="{DynamicResource L.GroupGame}"/>
+                <TextBlock Grid.Row="1" Classes="label" Text="{DynamicResource L.SteamLibrary}"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="Steam" PlaceholderText="{DynamicResource L.Demo}" SelectionChanged="SteamSelected" ToolTip.Tip="{DynamicResource L.DemoSteam}"/>
+                <Button Grid.Row="1" Grid.Column="2" Content="{DynamicResource L.ScanSteam}" Click="ShowSteam"/>
+                <TextBlock Grid.Row="2" Classes="label" Text="{DynamicResource L.NameLabel}"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="GameName"/>
+            </Grid>
+        </Border>
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12" Margin="0,0,12,0">
+                <Border Classes="panel">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupLaunch}"/>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" >
+                            <TextBlock Classes="label" Text="{DynamicResource L.GameFolderLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="Folder"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                                <Button Content="{DynamicResource L.Browse}" Click="ExampleFolder"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" >
+                            <TextBlock Classes="label" Text="{DynamicResource L.ExecutableLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="Executable"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                                <Button Content="↻" ToolTip.Tip="{DynamicResource L.RefreshExe}" Click="ExampleExe"/>
+                                <Button Content="{DynamicResource L.Browse}" Click="ExampleExe"/>
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox x:Name="ViaSteam" Content="{DynamicResource L.LaunchViaSteam}"/>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.SteamAppId}"/>
+                            <TextBox Grid.Column="1" x:Name="SteamId"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupSaves}"/>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" >
+                            <TextBlock Classes="label" Text="{DynamicResource L.SaveFolderLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="Saves"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                                <Button Content="{DynamicResource L.Browse}" Click="ExampleSaves"/>
+                                <Button Content="{DynamicResource L.FindSaveFolders}" Click="ExampleSaves"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.WhatToBackup}"/>
+                            <ComboBox Grid.Column="1" x:Name="Mode" SelectionChanged="ChangeMode"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" x:Name="IncludeRow">
+                            <TextBlock Classes="label" Text="{DynamicResource L.IncludeMasksLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="Include" ToolTip.Tip="{DynamicResource L.IncludeMasksTooltip}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" x:Name="ExcludeRow">
+                            <TextBlock Classes="label" Text="{DynamicResource L.ExcludeMasksLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="Exclude" ToolTip.Tip="{DynamicResource L.ExcludeMasksTooltip}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" x:Name="SingleRow">
+                            <TextBlock Classes="label" Text="{DynamicResource L.SaveFileLabel}"/>
+                            <TextBox Grid.Column="1" x:Name="SingleFile"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                                <Button Content="{DynamicResource L.Pick}" Click="ExampleFile"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupFilesInBackup}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Content="{DynamicResource L.Refresh}" Click="RefreshFiles"/>
+                            <TextBlock x:Name="FileSummary" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border Classes="panel" Padding="0" ClipToBounds="True">
+                            <StackPanel>
+                                <Border Background="{DynamicResource BgSubtle}" Padding="8,6">
+                                    <Grid ColumnDefinitions="*,90,155">
+                                        <TextBlock Text="{DynamicResource L.ColFile}"/>
+                                        <TextBlock Grid.Column="1" Text="{DynamicResource L.ColSize}"/>
+                                        <TextBlock Grid.Column="2" Text="{DynamicResource L.ColModified}"/>
+                                    </Grid>
+                                </Border>
+                                <ItemsControl x:Name="Files">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="preview:SampleFile">
+                                            <Grid ColumnDefinitions="*,90,155" Margin="8,4">
+                                                <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Length}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Modified}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupSchedule}"/>
+                        <Grid ColumnDefinitions="210,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.IntervalLabel}"/>
+                            <NumericUpDown Grid.Column="1" x:Name="Interval" Width="150" HorizontalAlignment="Left" Minimum="1" Maximum="2147483647" FormatString="0"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="210,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.MaxBackupsLabel}"/>
+                            <NumericUpDown Grid.Column="1" x:Name="Limit" Width="150" HorizontalAlignment="Left" Minimum="0" Maximum="2147483647" FormatString="0"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="210,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.MaxAgeLabel}"/>
+                            <NumericUpDown Grid.Column="1" x:Name="Age" Width="150" HorizontalAlignment="Left" Minimum="0" Maximum="2147483647" FormatString="0"/>
+                        </Grid>
+                        <CheckBox x:Name="Validate" Content="{DynamicResource L.ValidateSize}"/>
+                        <Grid ColumnDefinitions="210,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="label" Text="{DynamicResource L.ToleranceLabel}"/>
+                            <NumericUpDown Grid.Column="1" x:Name="Tolerance" IsEnabled="{Binding #Validate.IsChecked}" Width="150" HorizontalAlignment="Left" Minimum="0" Maximum="99" FormatString="0"/>
+                        </Grid>
+                        <CheckBox x:Name="EnabledBox" Content="{DynamicResource L.EnabledLabel}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="Message" Foreground="{DynamicResource FgSecondary}" Text="{DynamicResource L.DemoOnly}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <Button x:Name="SaveButton" Grid.Column="1" Classes="primary" Click="Save" Content="{DynamicResource L.Save}"/>
+            <Button Grid.Column="2" IsCancel="True" Content="{DynamicResource L.Cancel}" Click="Cancel" x:Name="CancelButton"/>
+        </Grid>
+    </Grid>
+</Window>

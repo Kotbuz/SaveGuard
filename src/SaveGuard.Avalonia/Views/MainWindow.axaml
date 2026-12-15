@@ -1,13 +1,154 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:SaveGuard.Desktop.Views"
+        xmlns:models="using:SaveGuard.Core.Models"
+        xmlns:preview="using:SaveGuard.Desktop.Preview"
         x:Class="SaveGuard.Desktop.Views.MainWindow"
-        Title="SaveGuard — Avalonia · Этап 0"
-        Width="560" Height="280" MinWidth="380" MinHeight="240"
+        Title="SaveGuard — Avalonia" Width="1060" Height="680" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen">
-    <StackPanel Margin="36" Spacing="12" VerticalAlignment="Center">
-        <TextBlock Text="SaveGuard" FontSize="30" FontWeight="SemiBold" />
-        <TextBlock Text="Проверка запуска Avalonia" FontSize="18" />
-        <TextBlock Text="Тестовое окно работает отдельно от основной версии. Профили, настройки и архивы не подключены."
-                   TextWrapping="Wrap" Opacity="0.8" />
-    </StackPanel>
+    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource BgWindow}">
+        <Border Background="{DynamicResource BgHeader}" Padding="14,10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <views:LogoView Width="36" Height="36"/>
+                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                    <TextBlock Text="SaveGuard" Foreground="{DynamicResource FgOnHeader}" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource L.AppSubtitle}" Foreground="{DynamicResource FgOnHeaderSubtle}" FontSize="11"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource L.Demo}" ToolTip.Tip="{DynamicResource L.DemoOnly}"
+                               Foreground="{DynamicResource FgOnHeaderSubtle}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <Button x:Name="Language" AutomationProperties.Name="{DynamicResource L.LanguageLabel}" Classes="header" Click="ToggleLanguage" ToolTip.Tip="{DynamicResource L.LanguageLabel}" Content="EN"/>
+                    <Button x:Name="ThemeButton" AutomationProperties.Name="{DynamicResource L.ThemeLabel}" Classes="header" Click="ToggleTheme" ToolTip.Tip="{DynamicResource L.ThemeLabel}">
+                        <PathIcon x:Name="ThemeIcon" Width="16" Height="16"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="1" Margin="14,12" ColumnDefinitions="290,*" ColumnSpacing="12">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="9" ClipToBounds="True">
+                <TextBlock Classes="heading" Text="{DynamicResource L.Games}" Margin="2,0"/>
+                <Border Grid.Row="1" Classes="panel" Padding="4">
+                    <Grid>
+                        <ListBox x:Name="Games" SelectionChanged="SelectGame">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:GameProfile">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+                                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,0,4,0"/>
+                                        <Button Grid.Column="1" Classes="icon" Click="Play" Background="{DynamicResource Success}" ToolTip.Tip="{DynamicResource L.Play}">
+                                            <Path Stroke="White" StrokeThickness="1.7" StrokeJoin="Round" Stretch="Uniform" Width="14" Height="14"
+                                                  Data="M 2,1 L 13,8 L 2,15 Z"/>
+                                        </Button>
+                                        <Button Grid.Column="2" Classes="icon" Click="Stop" Background="{DynamicResource Danger}" ToolTip.Tip="{DynamicResource L.Stop}">
+                                            <Path Stroke="White" StrokeThickness="2" StrokeLineCap="Round" Stretch="Uniform" Width="13" Height="13"
+                                                  Data="M 1,1 L 12,12 M 1,12 L 12,1"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyGames" Classes="muted" Text="{DynamicResource L.AddFirst}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="Add" Content="{DynamicResource L.Add}" Click="AddGame"/>
+                    <Button x:Name="Edit" Content="{DynamicResource L.Edit}" Click="EditGame"/>
+                    <Button x:Name="Remove" Content="{DynamicResource L.Remove}" Click="RemoveGame"/>
+                </StackPanel>
+            </Grid>
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                <StackPanel Spacing="2">
+                    <TextBlock x:Name="GameTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SavePath" Classes="muted"/>
+                </StackPanel>
+                <Border Grid.Row="1" x:Name="Running" BorderBrush="{DynamicResource Success}" Background="{DynamicResource BgSubtle}"
+                        IsVisible="False" CornerRadius="8" Padding="10,7" BorderThickness="1">
+                    <TextBlock x:Name="RunningName" TextTrimming="CharacterEllipsis"/>
+                </Border>
+                <Border Grid.Row="2" Classes="panel" Padding="0">
+                    <TabControl Padding="10">
+                        <TabItem Header="{DynamicResource L.TabBackups}">
+                            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="9">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="Summary" Classes="muted"/>
+                                        <TextBlock x:Name="LastAction" Classes="muted" FontSize="12"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <Button Content="{DynamicResource L.CompareBackups}" IsEnabled="False"/>
+                                        <Button Content="{DynamicResource L.Refresh}" Click="Refresh"/>
+                                        <Button x:Name="Actions">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{DynamicResource L.BackupActions}"/>
+                                                <PathIcon Data="M0,0 L10,0 L5,5 Z" Width="9" Height="5"/>
+                                            </StackPanel>
+                                            <Button.Flyout>
+                                                <Flyout>
+                                                    <StackPanel Spacing="5">
+                                                        <Button Content="{DynamicResource L.BackupContents}" IsEnabled="False"/>
+                                                        <Button Content="{DynamicResource L.OpenBackupFolder}" IsEnabled="False"/>
+                                                        <Button x:Name="Delete" Content="{DynamicResource L.DeleteBackup}" Click="DeleteBackup"/>
+                                                    </StackPanel>
+                                                </Flyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="4">
+                                    <Button x:Name="Manual" Content="{DynamicResource L.MakeBackup}" Classes="primary" Click="MakeBackup"/>
+                                    <Button x:Name="Quick" Content="{DynamicResource L.QuickBackup}" Click="QuickBackup"/>
+                                    <Button x:Name="Restore" Content="{DynamicResource L.Restore}" Click="RestoreBackup"/>
+                                    <CheckBox x:Name="Full" Content="{DynamicResource L.FullRestore}"/>
+                                </WrapPanel>
+                                <Border Grid.Row="2" Classes="panel" Padding="0" ClipToBounds="True">
+                                    <Grid RowDefinitions="Auto,*">
+                                        <Border Background="{DynamicResource BgSubtle}" Padding="8,9">
+                                            <Grid ColumnDefinitions="148,100,82,*">
+                                                <TextBlock Text="{DynamicResource L.ColDateTime}"/>
+                                                <TextBlock Grid.Column="1" Text="{DynamicResource L.ColType}"/>
+                                                <TextBlock Grid.Column="2" Text="{DynamicResource L.ColSize}"/>
+                                                <TextBlock Grid.Column="3" Text="{DynamicResource L.ColFile}"/>
+                                            </Grid>
+                                        </Border>
+                                        <ListBox Grid.Row="1" x:Name="History" SelectionChanged="SelectBackup">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="preview:SampleBackup">
+                                                    <Grid ColumnDefinitions="148,100,82,*" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Timestamp}"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Type}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Length}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding File}" ToolTip.Tip="{Binding File}" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock Grid.Row="1" x:Name="EmptyHistory" IsHitTestVisible="False" Classes="muted" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" Text="{DynamicResource L.BackupsNone}"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="{DynamicResource L.TabTransferSettings}">
+                            <StackPanel Spacing="10" Margin="6">
+                                <TextBlock Classes="heading" Text="{DynamicResource L.GroupAppearance}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Click="LightTheme" Content="{DynamicResource L.ThemeLight}"/>
+                                    <Button Click="DarkTheme" Content="{DynamicResource L.ThemeDark}"/>
+                                    <Button Click="Russian" Content="Русский"/>
+                                    <Button Click="English" Content="English"/>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource L.DemoOnly}" TextWrapping="Wrap" Foreground="{DynamicResource FgSecondary}"/>
+                            </StackPanel>
+                        </TabItem>
+                    </TabControl>
+                </Border>
+            </Grid>
+        </Grid>
+        <Border Grid.Row="2" Background="{DynamicResource BgSubtle}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,7">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Ellipse Width="8" Height="8" Fill="{DynamicResource Success}"/>
+                <TextBlock Grid.Column="1" x:Name="Status" Text="{DynamicResource L.Ready}" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </Border>
+    </Grid>
 </Window>

@@ -7,7 +7,11 @@ namespace SaveGuard.Desktop;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        Strings.SetLanguage(this, english: false);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
