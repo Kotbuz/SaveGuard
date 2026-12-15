@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:SaveGuard.Desktop.Views"
+        x:Class="SaveGuard.Desktop.Views.BackupDetailsWindow"
+        Width="820" Height="460" MinWidth="630" MinHeight="340"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12" Margin="16" Background="{DynamicResource BgWindow}">
+        <Grid x:Name="ControlsRow" ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="10">
+            <TextBlock Text="{DynamicResource L.PreviousBackup}" Classes="muted"/>
+            <TextBlock Grid.Column="1" Text="{DynamicResource L.CurrentBackup}" Classes="muted"/>
+            <ComboBox Grid.Row="1" x:Name="Previous" SelectionChanged="SelectionChanged"/>
+            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="Current" SelectionChanged="SelectionChanged"/>
+            <Button x:Name="Compare" Grid.Row="1" Grid.Column="2" Classes="primary" Click="CompareFiles" Content="{DynamicResource L.Compare}"/>
+        </Grid>
+        <TextBlock x:Name="FileTitle" Classes="heading" TextTrimming="CharacterEllipsis"/>
+        <Border Grid.Row="1" Classes="panel" Padding="0" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,*">
+                <Border Background="{DynamicResource BgSubtle}" Padding="10">
+                    <Grid ColumnDefinitions="*,140,100,100">
+                        <TextBlock Text="{DynamicResource L.ColFile}"/>
+                        <TextBlock x:Name="ChangeHeader" Grid.Column="1" Text="{DynamicResource L.Change}"/>
+                        <TextBlock x:Name="BeforeHeader" Grid.Column="2" Text="{DynamicResource L.PreviousSize}"/>
+                        <TextBlock x:Name="AfterHeader" Grid.Column="3" Text="{DynamicResource L.CurrentSize}"/>
+                    </Grid>
+                </Border>
+                <ListBox Grid.Row="1" x:Name="Rows">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="views:FileRow">
+                            <Grid ColumnDefinitions="*,140,100,100" Margin="2,4">
+                                <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                <TextBlock Grid.Column="1" Grid.ColumnSpan="{Binding Span}" Text="{Binding Description}"
+                                           Foreground="{Binding Color}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Before}"/>
+                                <TextBlock Grid.Column="3" Text="{Binding After}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="Summary" VerticalAlignment="Center" Classes="muted"/>
+            <Button x:Name="Done" Grid.Column="1" Content="{DynamicResource L.Close}" Click="CloseWindow" IsCancel="True"/>
+        </Grid>
+    </Grid>
+</Window>

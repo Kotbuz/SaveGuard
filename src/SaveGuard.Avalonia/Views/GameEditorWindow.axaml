@@ -29,14 +29,14 @@
                             <TextBlock Classes="label" Text="{DynamicResource L.GameFolderLabel}"/>
                             <TextBox Grid.Column="1" x:Name="Folder"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                                <Button Content="{DynamicResource L.Browse}" Click="ExampleFolder"/>
+                                <Button Content="{DynamicResource L.Browse}" x:Name="BrowseGame" Click="ExampleFolder"/>
                             </StackPanel>
                         </Grid>
                         <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" >
                             <TextBlock Classes="label" Text="{DynamicResource L.ExecutableLabel}"/>
                             <TextBox Grid.Column="1" x:Name="Executable"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                                <Button Content="↻" ToolTip.Tip="{DynamicResource L.RefreshExe}" Click="ExampleExe"/>
+                                <Button Content="↻" ToolTip.Tip="{DynamicResource L.RefreshExe}" Click="RefreshExe"/>
                                 <Button Content="{DynamicResource L.Browse}" Click="ExampleExe"/>
                             </StackPanel>
                         </Grid>

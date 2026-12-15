@@ -19,7 +19,19 @@ internal static class Strings
         ["Stopped"] = ("Имитация остановки", "Simulated stop"),
         ["RestoreDemo"] = ("Имитация восстановления", "Simulated restore"),
         ["Last"] = ("Последняя копия", "Last backup"),
-        ["MiB"] = ("МиБ", "MiB"),
+        ["MB"] = ("МБ", "MB"),
+        ["DemoSettings"] = ("Тестовый режим. Файлы и системные настройки не меняются.", "Preview mode. Files and system settings stay unchanged."),
+        ["DemoExport"] = ("Профили и копии сохранены в памяти. Импорт вернёт этот снимок до выхода из приложения.", "Profiles and backups were copied to memory. Import restores this snapshot until you exit."),
+        ["DemoImport"] = ("Заменить текущие тестовые профили и копии последним экспортом?", "Replace sample profiles and backups with the last export?"),
+        ["NoExport"] = ("Сначала экспортируйте тестовые профили.", "Export the sample profiles first."),
+        ["Imported"] = ("Тестовые профили восстановлены.", "Sample profiles restored."),
+        ["DemoUpdates"] = ("В прототипе проверка обновлений отключена.", "Update checks are disabled in this preview."),
+        ["DemoNotification"] = ("Пример уведомления о создании резервной копии.", "Sample notification for a completed backup."),
+        ["DemoRemoval"] = ("Удалить тестовую игру «{0}» вместе с её копиями?", "Remove the sample game “{0}” and its backups?"),
+        ["DemoFolder"] = ("Путь используется только в прототипе.", "This path is only used in the preview."),
+        ["SameBackup"] = ("Выберите две разные копии.", "Select two different backups."),
+        ["FolderRequired"] = ("Укажите папку бэкапов.", "Enter a backup folder."),
+        ["KB"] = ("КБ", "KB"),
         ["Numbers"] = ("Укажите целые числа в полях расписания.", "Enter whole numbers in all schedule fields.")
     };
 

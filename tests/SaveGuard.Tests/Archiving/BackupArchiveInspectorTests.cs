@@ -62,6 +62,36 @@ public sealed class BackupArchiveInspectorTests : IDisposable
             change.ChangeType == BackupFileChangeType.Added);
     }
 
+    [Fact]
+    public void Compare_RejectsAmbiguousPathsInMemory()
+    {
+        BackupArchiveFile[] files =
+        [
+            new() { RelativePath = "Save/Slot.dat" },
+            new() { RelativePath = "save/slot.dat" }
+        ];
+
+        Action compare = () => Core.ArchiveComparison.Compare([], files);
+        compare.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public void Compare_ReversingSelectionSwapsSizesAndChangeDirection()
+    {
+        BackupArchiveFile[] before = [new() { RelativePath = "slot.dat", SizeBytes = 10 }];
+        BackupArchiveFile[] after =
+        [
+            new() { RelativePath = "slot.dat", SizeBytes = 20 },
+            new() { RelativePath = "extra.dat", SizeBytes = 5 }
+        ];
+
+        var reversed = Core.ArchiveComparison.Compare(after, before);
+        reversed[0].ChangeType.Should().Be(BackupFileChangeType.Removed);
+        reversed[0].CurrentSizeBytes.Should().BeNull();
+        reversed[1].PreviousSizeBytes.Should().Be(20);
+        reversed[1].CurrentSizeBytes.Should().Be(10);
+    }
+
     private string CreateArchive(string name, IReadOnlyDictionary<string, string> files)
     {
         Directory.CreateDirectory(_tempRoot);

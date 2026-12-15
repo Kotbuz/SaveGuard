@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:SaveGuard.Core.Models"
+             x:DataType="m:AppSettings"
+             x:Class="SaveGuard.Desktop.Views.AppSettingsPanel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource FgSecondary}"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="*,Auto" Background="{DynamicResource BgPanel}">
+        <ScrollViewer x:Name="SettingsScroll" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="10" Margin="2,2,14,12">
+                <TextBlock Classes="hint" Text="{DynamicResource L.DemoSettings}"/>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.TransferGroupHeader}" Margin="0,0,0,4"/>
+                        <TextBlock Classes="hint" Text="{DynamicResource L.TransferDescription}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="ExportButton" Content="{DynamicResource L.ExportProfiles}" Click="Export"/>
+                            <Button x:Name="ImportButton" Content="{DynamicResource L.ImportProfiles}" Click="Import"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.Settings}" Margin="0,0,0,4"/>
+                        <CheckBox Content="{DynamicResource L.StartWithWindows}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
+                        <CheckBox Content="{DynamicResource L.MinimizeToTray}" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
+                        <CheckBox Content="{DynamicResource L.StartInTray}" IsChecked="{Binding StartInTray, Mode=TwoWay}"/>
+                        <CheckBox Content="{DynamicResource L.WatchModeLabel}" IsChecked="{Binding WatchModeEnabled, Mode=TwoWay}"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupAppearance}" Margin="0,0,0,4"/>
+                        <Grid ColumnDefinitions="136,*">
+                            <TextBlock Text="{DynamicResource L.ThemeLabel}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ThemePicker" Width="200" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="{DynamicResource L.ThemeSystem}"/>
+                                <ComboBoxItem Content="{DynamicResource L.ThemeLight}"/>
+                                <ComboBoxItem Content="{DynamicResource L.ThemeDark}"/>
+                            </ComboBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="136,*">
+                            <TextBlock Text="{DynamicResource L.Compression}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="CompressionPicker" Width="200" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="{DynamicResource L.NormalZip}"/>
+                                <ComboBoxItem Content="{DynamicResource L.FastZip}"/>
+                                <ComboBoxItem Content="{DynamicResource L.NoZip}"/>
+                            </ComboBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="136,*">
+                            <TextBlock Text="{DynamicResource L.LanguageLabel}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="LanguagePicker" Width="200" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="{DynamicResource L.LanguageSystem}"/>
+                                <ComboBoxItem Content="{DynamicResource L.LanguageRussian}"/>
+                                <ComboBoxItem Content="{DynamicResource L.LanguageEnglish}"/>
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupStorage}" Margin="0,0,0,4"/>
+                        <TextBlock Text="{DynamicResource L.BackupsFolderLabel}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="Folder" Text="{Binding BackupRootFolder, Mode=TwoWay}"/>
+                            <Button Grid.Column="1" x:Name="BrowseButton" Content="{DynamicResource L.Browse}" Click="Browse"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupNotifications}" Margin="0,0,0,4"/>
+                        <CheckBox Content="{DynamicResource L.NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}" x:Name="Notifications"/>
+                        <StackPanel Margin="16,0,0,0" IsEnabled="{Binding #Notifications.IsChecked}">
+                            <CheckBox Content="{DynamicResource L.NotifyAuto}" IsChecked="{Binding NotifyAutoBackup, Mode=TwoWay}"/>
+                            <CheckBox Content="{DynamicResource L.NotifyQuick}" IsChecked="{Binding NotifyQuickBackup, Mode=TwoWay}"/>
+                            <CheckBox Content="{DynamicResource L.NotifyRestore}" IsChecked="{Binding NotifyRestore, Mode=TwoWay}"/>
+                            <CheckBox Content="{DynamicResource L.NotifyLifecycle}" IsChecked="{Binding NotifyGameLifecycle, Mode=TwoWay}"/>
+                            <CheckBox Content="{DynamicResource L.NotifyErrors}" IsChecked="{Binding NotifyErrors, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <TextBlock Classes="hint" Text="{DynamicResource L.NotificationsHint}"/>
+                        <TextBlock Classes="hint" Text="{DynamicResource L.NotificationsWarning}"/>
+                        <Button x:Name="TestNotificationButton" Content="{DynamicResource L.TestNotification}" Click="TestNotification"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupUpdates}" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{DynamicResource L.CurrentVersion}"/>
+                            <TextBlock x:Name="VersionText" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <CheckBox Content="{DynamicResource L.CheckUpdatesStartup}" IsChecked="{Binding CheckUpdatesOnStartup, Mode=TwoWay}"/>
+                        <Button x:Name="CheckUpdatesButton" Content="{DynamicResource L.CheckUpdates}" Click="CheckUpdates"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="heading" Text="{DynamicResource L.GroupHotkey}" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="Shortcut" Click="Capture" LostFocus="EndCapture"/>
+                            <Button x:Name="ResetButton" Click="Reset" Content="{DynamicResource L.Reset}"/>
+                        </StackPanel>
+                        <TextBlock Classes="hint" Text="{DynamicResource L.HotkeyHint}"/>
+                        <TextBlock Classes="hint" Text="{DynamicResource L.HotkeyWarning}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="{DynamicResource BgSubtle}" Padding="10,8" CornerRadius="6">
+            <Button x:Name="ApplyButton" HorizontalAlignment="Right" Classes="primary" Click="Apply" Content="{DynamicResource L.ApplySettings}"/>
+        </Border>
+    </Grid>
+</UserControl>

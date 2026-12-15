@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SaveGuard.Desktop.Views.PromptWindow"
+        Width="450" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="18" Spacing="14" Background="{DynamicResource BgWindow}">
+        <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,0,10,0"/>
+        </ScrollViewer>
+        <ComboBox x:Name="Choices" IsVisible="False"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="Cancel" IsCancel="True" Content="{DynamicResource L.Cancel}" Click="Dismiss"/>
+            <Button x:Name="Accept" Classes="primary" Click="Confirm"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

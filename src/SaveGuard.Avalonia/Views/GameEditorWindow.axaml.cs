@@ -61,10 +61,29 @@ public partial class GameEditorWindow : Window
         if (Steam.SelectedIndex >= 0) LoadGame(Example);
     }
 
-    private void ExampleFolder(object? sender, RoutedEventArgs e) => Folder.Text = Example.GameFolder;
-    private void ExampleExe(object? sender, RoutedEventArgs e) => Executable.Text = Example.ExecutablePath;
-    private void ExampleSaves(object? sender, RoutedEventArgs e) => Saves.Text = Example.SaveFolder;
-    private void ExampleFile(object? sender, RoutedEventArgs e) => SingleFile.Text = "slot_01.sav";
+    private static readonly string[] SampleFiles = ["slot_01.sav", "slot_02.sav", "profile.dat"];
+
+    private async Task PickExample(TextBox field, string titleKey, IEnumerable<string> options)
+    {
+        var path = await PromptWindow.Pick(this, titleKey, options.Distinct().ToArray());
+        if (path != null) field.Text = path;
+    }
+
+    private async void ExampleFolder(object? sender, RoutedEventArgs e) =>
+        await PickExample(Folder, "BrowseGameFolder", _library.Select(g => g.GameFolder).Prepend(Example.GameFolder));
+
+    private void RefreshExe(object? sender, RoutedEventArgs e) =>
+        Executable.Text = _library.FirstOrDefault(g => g.GameFolder == Folder.Text)?.ExecutablePath ?? Example.ExecutablePath;
+
+    private async void ExampleExe(object? sender, RoutedEventArgs e) =>
+        await PickExample(Executable, "BrowseExecutable", _library.Select(g => g.ExecutablePath).Prepend(Example.ExecutablePath));
+
+    private async void ExampleSaves(object? sender, RoutedEventArgs e) =>
+        await PickExample(Saves, "BrowseSaveFolder", _library.Select(g => g.SaveFolder).Prepend(Example.SaveFolder));
+
+    private async void ExampleFile(object? sender, RoutedEventArgs e) =>
+        await PickExample(SingleFile, "PickSaveFile", SampleFiles);
+
     private void RefreshFiles(object? sender, RoutedEventArgs e) => UpdateFiles();
 
     private void ChangeMode(object? sender, SelectionChangedEventArgs e)
@@ -80,17 +99,16 @@ public partial class GameEditorWindow : Window
 
     private void UpdateFiles()
     {
-        string[] samples = ["slot_01.sav", "slot_02.sav", "profile.dat"];
         string[] files = string.IsNullOrWhiteSpace(Saves.Text) ? [] : Selection switch
         {
-            SaveSelectionMode.LatestFile => [samples[0]],
+            SaveSelectionMode.LatestFile => [SampleFiles[0]],
             SaveSelectionMode.SingleFile => string.IsNullOrWhiteSpace(SingleFile.Text) ? [] : [SingleFile.Text],
-            SaveSelectionMode.Filter => samples.Where(f => Matches(Include.Text, f) && !Matches(Exclude.Text, f)).ToArray(),
-            _ => samples
+            SaveSelectionMode.Filter => SampleFiles.Where(f => Matches(Include.Text, f) && !Matches(Exclude.Text, f)).ToArray(),
+            _ => SampleFiles
         };
         Files.ItemsSource = files.Select((file, index) => new SampleFile(
-            file, $"6 {Get("MiB")}", _sampleTime.AddMinutes(-12 * index).ToString("dd.MM.yyyy HH:mm:ss"))).ToArray();
-        FileSummary.Text = string.Format(Get("PreviewSummary"), files.Length, $"{files.Length * 6} {Get("MiB")}");
+            file, $"6 {Get("MB")}", _sampleTime.AddMinutes(-12 * index).ToString("dd.MM.yyyy HH:mm:ss"))).ToArray();
+        FileSummary.Text = string.Format(Get("PreviewSummary"), files.Length, $"{files.Length * 6} {Get("MB")}");
     }
 
     private string? ValidationError()

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using SaveGuard.Core.Models;
@@ -14,14 +15,27 @@ public partial class MainWindow : Window
     private readonly PreviewSession _session = new();
     private GameProfile? Selected => Games.SelectedItem as GameProfile;
     private Guid? _running;
+    private string _backupFolder = @"D:\SaveGuard\Backups";
 
     public MainWindow()
     {
         InitializeComponent();
+        KeyDown += OnWindowKey;
+        SettingsPanel.Applied += ApplySettings;
+        SettingsPanel.ExportRequested += Export;
+        SettingsPanel.ImportRequested += Import;
         Games.ItemsSource = _session.Games;
         Games.SelectedIndex = 0;
         ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
         UpdateThemeIcon();
+    }
+
+    private async void OnWindowKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.S || e.KeyModifiers != KeyModifiers.Control ||
+            Tabs.SelectedIndex != 1) return;
+        e.Handled = true;
+        await SettingsPanel.SaveSettingsAsync();
     }
 
     private void UpdateThemeIcon()
@@ -33,13 +47,53 @@ public partial class MainWindow : Window
         ToolTip.SetTip(ThemeButton, Get(dark ? "ThemeLight" : "ThemeDark"));
     }
 
-    private void ToggleTheme(object? sender, RoutedEventArgs e) =>
-        Application.Current!.RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
-    private void DarkTheme(object? sender, RoutedEventArgs e) => Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-    private void LightTheme(object? sender, RoutedEventArgs e) => Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
-    private void ToggleLanguage(object? sender, RoutedEventArgs e) => ChangeLanguage(!Strings.English);
-    private void English(object? sender, RoutedEventArgs e) => ChangeLanguage(true);
-    private void Russian(object? sender, RoutedEventArgs e) => ChangeLanguage(false);
+    private void ToggleTheme(object? sender, RoutedEventArgs e)
+    {
+        var next = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
+        Application.Current!.RequestedThemeVariant = next;
+        SettingsPanel.SetTheme(next);
+    }
+
+    private void ToggleLanguage(object? sender, RoutedEventArgs e)
+    {
+        ChangeLanguage(!Strings.English);
+        SettingsPanel.SetLocale(Strings.English);
+    }
+
+    private void ApplySettings(AppSettings settings)
+    {
+        _backupFolder = settings.BackupRootFolder;
+        Application.Current!.RequestedThemeVariant = settings.Theme switch
+        {
+            "Light" => ThemeVariant.Light,
+            "Dark" => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
+        ChangeLanguage(AppSettingsPanel.IsEnglish(settings.Language));
+        Status.Text = Get("SettingsSaved") + " · " + Get("DemoOnly");
+    }
+
+    private async void Export()
+    {
+        _session.Export();
+        await PromptWindow.Info(this, "ExportProfiles", Get("DemoExport"));
+    }
+
+    private async void Import()
+    {
+        if (!_session.HasExport)
+        {
+            await PromptWindow.Info(this, "ImportProfiles", Get("NoExport"));
+            return;
+        }
+
+        if (!await PromptWindow.Ask(this, "ImportProfiles", Get("DemoImport"), "ImportProfiles")) return;
+        _running = null;
+        _session.Import();
+        Games.SelectedIndex = _session.Games.Count > 0 ? 0 : -1;
+        RefreshDetails();
+        Status.Text = Get("Imported");
+    }
 
     private void ChangeLanguage(bool english)
     {
@@ -47,8 +101,10 @@ public partial class MainWindow : Window
         Language.Content = english ? "RU" : "EN";
         UpdateThemeIcon();
         Status.Text = Get("Ready");
+        var selected = History.SelectedItem;
         History.ItemsSource = null;
         RefreshDetails();
+        History.SelectedItem = selected;
     }
 
     private void SelectGame(object? sender, SelectionChangedEventArgs e) => RefreshDetails();
@@ -70,7 +126,7 @@ public partial class MainWindow : Window
         History.ItemsSource = rows;
         History.SelectedItem = selected is SampleBackup item && rows?.Contains(item) == true ? item : rows?.FirstOrDefault();
         Summary.Text = rows is { Count: > 0 }
-            ? string.Format(Get("BackupsCount"), rows.Count, $"{rows.Sum(b => b.Size)} {Get("MiB")}")
+            ? string.Format(Get("BackupsCount"), rows.Count, $"{rows.Sum(b => b.Size)} {Get("MB")}")
             : Get("BackupsNone");
         LastAction.Text = rows is { Count: > 0 } ? Get("Last") + " · " + rows[0].Timestamp : Get("NeverDone");
         EmptyHistory.IsVisible = rows is not { Count: > 0 };
@@ -81,7 +137,8 @@ public partial class MainWindow : Window
 
     private void UpdateActions()
     {
-        Delete.IsEnabled = History.SelectedItem != null;
+        CompareButton.IsEnabled = History.SelectedItem != null && History.ItemCount >= 2;
+        Delete.IsEnabled = ContentsButton.IsEnabled = FolderButton.IsEnabled = History.SelectedItem != null;
         Restore.IsEnabled = History.SelectedItem is SampleBackup { Reason: not BackupReason.Quick };
         Full.IsChecked = false;
         Full.IsEnabled = Restore.IsEnabled && Selected?.SelectionMode == SaveSelectionMode.WholeFolder;
@@ -105,12 +162,13 @@ public partial class MainWindow : Window
         Status.Text = Get("DemoOnly");
     }
 
-    private void RemoveGame(object? sender, RoutedEventArgs e)
+    private async void RemoveGame(object? sender, RoutedEventArgs e)
     {
-        if (Selected == null) return;
+        if (Selected is not { } game ||
+            !await PromptWindow.Ask(this, "Remove", string.Format(Get("DemoRemoval"), game.Name), "Remove")) return;
         int index = Games.SelectedIndex;
-        if (_running == Selected.Id) _running = null;
-        _session.Remove(Selected);
+        if (_running == game.Id) _running = null;
+        _session.Remove(game);
         Games.SelectedIndex = Math.Min(index, _session.Games.Count - 1);
         RefreshDetails();
         Status.Text = Get("DemoOnly");
@@ -146,19 +204,46 @@ public partial class MainWindow : Window
         Status.Text = Get("Demo") + " · " + entry.File;
     }
 
-    private void DeleteBackup(object? sender, RoutedEventArgs e)
+    private async void ShowContents(object? sender, RoutedEventArgs e)
     {
-        if (Selected == null || History.SelectedItem is not SampleBackup entry) return;
         Actions.Flyout?.Hide();
-        _session.History(Selected).Remove(entry);
-        RefreshDetails();
-        Status.Text = Get("DemoOnly");
+        if (History.SelectedItem is SampleBackup entry)
+            await new BackupDetailsWindow(entry, null).ShowDialog(this);
     }
 
-    private void RestoreBackup(object? sender, RoutedEventArgs e)
+    private async void CompareBackups(object? sender, RoutedEventArgs e)
     {
-        if (History.SelectedItem is not SampleBackup entry) return;
-        var mode = Full.IsChecked == true ? Get("FullRestore") : Get("Restore");
+        if (Selected == null || History.SelectedItem is not SampleBackup entry || History.ItemCount < 2) return;
+        await new BackupDetailsWindow(entry, _session.History(Selected)).ShowDialog(this);
+    }
+
+    private async void ShowFolder(object? sender, RoutedEventArgs e)
+    {
+        Actions.Flyout?.Hide();
+        if (Selected == null || History.SelectedItem is not SampleBackup entry) return;
+        var path = Path.Combine(_backupFolder, Selected.Id.ToString("N"), entry.File);
+        await PromptWindow.Info(this, "OpenBackupFolder", $"{path}\n\n{Get("DemoFolder")}");
+    }
+
+    private async void DeleteBackup(object? sender, RoutedEventArgs e)
+    {
+        if (Selected is not { } game || History.SelectedItem is not SampleBackup entry) return;
+        Actions.Flyout?.Hide();
+        if (!await PromptWindow.Ask(this, "DeleteBackup",
+                string.Format(Get("ConfirmDeleteBackup"), entry.Timestamp), "DeleteBackup")) return;
+        _session.History(game).Remove(entry);
+        RefreshDetails();
+        Status.Text = Get("BackupDeleted") + " · " + Get("Demo");
+    }
+
+    private async void RestoreBackup(object? sender, RoutedEventArgs e)
+    {
+        if (Selected == null || History.SelectedItem is not SampleBackup entry || entry.Reason == BackupReason.Quick) return;
+        var full = Full.IsChecked == true;
+        var mode = Get(full ? "FullRestore" : "Restore");
+        var message = string.Format(Get("RestoreConfirm"), entry.Timestamp);
+        if (full) message += "\n\n" + string.Format(Get("FullWarning"), Selected.SaveFolder);
+        if (!await PromptWindow.Ask(this, "RestoreDemo", message + "\n\n" + Get("DemoSettings"), "Restore")) return;
         AddBackup(BackupReason.PreRestore);
         Status.Text = $"{Get("RestoreDemo")} · {mode} · {entry.File}";
     }

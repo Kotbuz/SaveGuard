@@ -8,9 +8,16 @@ public sealed record SampleFile(string Name, string Length, string Modified);
 
 public sealed record SampleBackup(DateTime Created, BackupReason Reason, int Size)
 {
+    public IReadOnlyList<BackupArchiveFile> Files { get; } =
+    [
+        new() { RelativePath = "profile/settings.dat", SizeBytes = 262144, LastWriteUtc = Created.AddHours(-2).ToUniversalTime() },
+        new() { RelativePath = "saves/slot_01.sav", SizeBytes = (Size - 1L) * 1024 * 1024, LastWriteUtc = Created.ToUniversalTime() },
+        new() { RelativePath = $"saves/slot_{2 + Size % 2:00}.sav", SizeBytes = 786432, LastWriteUtc = Created.AddMinutes(-2).ToUniversalTime() }
+    ];
+
     public string Timestamp => Created.ToString("dd.MM.yyyy HH:mm:ss");
     public string Type => Strings.Get(Reason.ToString());
-    public string Length => $"{Size} {Strings.Get("MiB")}";
+    public string Length => $"{Size} {Strings.Get("MB")}";
     public string File => Reason == BackupReason.Quick ? "quick.zip" :
         $"{Created:yyyy-MM-dd_HH-mm-ss}_{Reason.ToString().ToLowerInvariant()}.zip";
 }
@@ -38,6 +45,25 @@ internal sealed class PreviewSession
     public ObservableCollection<GameProfile> Games { get; } = new(Library());
     private readonly Dictionary<Guid, ObservableCollection<SampleBackup>> _history = new();
 
+    private (GameProfile Game, SampleBackup[] Backups)[]? _export;
+
+    // Editing replaces profiles and snapshots are immutable within the preview.
+    public void Export() => _export = Games.Select(game => (game, History(game).ToArray())).ToArray();
+
+    public bool HasExport => _export != null;
+
+    public void Import()
+    {
+        if (_export == null) return;
+        Games.Clear();
+        _history.Clear();
+        foreach (var (game, backups) in _export)
+        {
+            _history[game.Id] = new(backups);
+            Games.Add(game);
+        }
+    }
+
     public PreviewSession()
     {
         var now = DateTime.Now;
@@ -61,7 +87,10 @@ internal sealed class PreviewSession
         var rows = History(game);
         if (reason == BackupReason.Quick && rows.FirstOrDefault(b => b.Reason == reason) is { } old)
             rows.Remove(old);
-        var backup = new SampleBackup(DateTime.Now, reason, rows.FirstOrDefault()?.Size ?? 12);
+        var created = DateTime.Now;
+        if (rows.FirstOrDefault() is { } latest && latest.Created >= created.AddSeconds(-1))
+            created = latest.Created.AddSeconds(1);
+        var backup = new SampleBackup(created, reason, (rows.FirstOrDefault()?.Size ?? 11) + 1);
         rows.Insert(0, backup);
         return backup;
     }
