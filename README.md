@@ -63,7 +63,7 @@ Before restoration, SaveGuard creates a backup of the current save state. It the
 
 - Windows 10 or Windows 11, 64-bit
 - No separate .NET installation is required for published builds
-- .NET 8 SDK is required to build or develop the project
+- The WPF app targets .NET 8. Building the entire solution on this branch requires the .NET 10 SDK.
 
 ### Installation
 
@@ -94,6 +94,9 @@ The backup folder can be changed in the app settings; configuration and logs rem
 under `%AppData%\SaveGuard\`.
 
 ### Development
+
+For the Avalonia preview, select `SaveGuard.Avalonia` as the startup project in your IDE.
+See [MIGRATION.md](MIGRATION.md) for the migration plan and test scope.
 
 Run the application:
 
@@ -200,7 +203,7 @@ tools/
 
 - Windows 10 или Windows 11, 64-битная версия
 - Для готовой сборки отдельная установка .NET не нужна
-- Для сборки и разработки нужен .NET 8 SDK
+- Приложение WPF использует .NET 8. Для сборки всего решения в этой ветке нужен .NET 10 SDK.
 
 ### Установка
 
@@ -231,6 +234,9 @@ SaveGuard хранит данные локально в папке:
 при смене расположения существующие архивы переносятся.
 
 ### Разработка
+
+Для проверки Avalonia выберите в IDE запускаемый проект `SaveGuard.Avalonia`.
+План переноса и границы тестирования описаны в [MIGRATION.md](MIGRATION.md).
 
 Запуск приложения:
 

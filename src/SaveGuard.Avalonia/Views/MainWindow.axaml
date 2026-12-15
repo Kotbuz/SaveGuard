@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SaveGuard.Desktop.Views.MainWindow"
+        Title="SaveGuard — Avalonia · Этап 0"
+        Width="560" Height="280" MinWidth="380" MinHeight="240"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="36" Spacing="12" VerticalAlignment="Center">
+        <TextBlock Text="SaveGuard" FontSize="30" FontWeight="SemiBold" />
+        <TextBlock Text="Проверка запуска Avalonia" FontSize="18" />
+        <TextBlock Text="Тестовое окно работает отдельно от основной версии. Профили, настройки и архивы не подключены."
+                   TextWrapping="Wrap" Opacity="0.8" />
+    </StackPanel>
+</Window>
