@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Microsoft.Win32;
 using SaveGuard.Core.Abstractions;
 
-namespace SaveGuard.Infrastructure.Startup;
+namespace SaveGuard.Platform.Windows.Startup;
 
 /// <summary>
 /// Управляет автозапуском через ветку реестра HKCU\...\Run.

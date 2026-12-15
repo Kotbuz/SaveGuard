@@ -12,7 +12,7 @@
     <Grid RowDefinitions="*,Auto" Background="{DynamicResource BgPanel}">
         <ScrollViewer x:Name="SettingsScroll" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="10" Margin="2,2,14,12">
-                <TextBlock Classes="hint" Text="{DynamicResource L.DemoSettings}"/>
+                <TextBlock Classes="hint" Text="{DynamicResource L.PlatformLater}"/>
                 <Border Classes="panel">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="heading" Text="{DynamicResource L.TransferGroupHeader}" Margin="0,0,0,4"/>
@@ -26,9 +26,9 @@
                 <Border Classes="panel">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="heading" Text="{DynamicResource L.Settings}" Margin="0,0,0,4"/>
-                        <CheckBox Content="{DynamicResource L.StartWithWindows}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
-                        <CheckBox Content="{DynamicResource L.MinimizeToTray}" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
-                        <CheckBox Content="{DynamicResource L.StartInTray}" IsChecked="{Binding StartInTray, Mode=TwoWay}"/>
+                        <CheckBox IsEnabled="False" Content="{DynamicResource L.StartWithWindows}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
+                        <CheckBox IsEnabled="False" Content="{DynamicResource L.MinimizeToTray}" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
+                        <CheckBox IsEnabled="False" Content="{DynamicResource L.StartInTray}" IsChecked="{Binding StartInTray, Mode=TwoWay}"/>
                         <CheckBox Content="{DynamicResource L.WatchModeLabel}" IsChecked="{Binding WatchModeEnabled, Mode=TwoWay}"/>
                     </StackPanel>
                 </Border>
@@ -94,7 +94,7 @@
                             <TextBlock Text="{DynamicResource L.CurrentVersion}"/>
                             <TextBlock x:Name="VersionText" FontWeight="SemiBold"/>
                         </StackPanel>
-                        <CheckBox Content="{DynamicResource L.CheckUpdatesStartup}" IsChecked="{Binding CheckUpdatesOnStartup, Mode=TwoWay}"/>
+                        <CheckBox IsEnabled="False" Content="{DynamicResource L.CheckUpdatesStartup}" IsChecked="{Binding CheckUpdatesOnStartup, Mode=TwoWay}"/>
                         <Button x:Name="CheckUpdatesButton" Content="{DynamicResource L.CheckUpdates}" Click="CheckUpdates"/>
                     </StackPanel>
                 </Border>

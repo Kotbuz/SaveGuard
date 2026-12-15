@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/SaveGuard.Platform.Windows/SaveGuard.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\SaveGuard.Core\SaveGuard.Core.csproj" />
     <ProjectReference Include="..\..\src\SaveGuard.Infrastructure\SaveGuard.Infrastructure.csproj" />
   </ItemGroup>

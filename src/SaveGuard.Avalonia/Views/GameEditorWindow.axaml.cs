@@ -1,9 +1,8 @@
-using System.IO.Enumeration;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using SaveGuard.Core.Models;
-using SaveGuard.Desktop.Preview;
+using SaveGuard.Desktop.Services;
 using static SaveGuard.Desktop.Strings;
 
 namespace SaveGuard.Desktop.Views;
@@ -12,22 +11,29 @@ public partial class GameEditorWindow : Window
 {
     private static readonly SaveSelectionMode[] Modes =
         [SaveSelectionMode.LatestFile, SaveSelectionMode.SingleFile, SaveSelectionMode.Filter, SaveSelectionMode.WholeFolder];
-    private readonly GameProfile[] _library = PreviewSession.Library();
-    private readonly GameProfile _original;
-    private readonly DateTime _sampleTime = DateTime.Now;
-    private GameProfile Example => _library[Math.Max(0, Steam.SelectedIndex)];
+    private readonly DesktopSession _session = null!;
+    private readonly GameProfile _original = new();
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<SteamGame> _library = [];
+    private CancellationTokenSource? _files;
+    private CancellationTokenSource? _exe;
+    private string? _lastFolder;
+    private (string?, SaveSelectionMode, string?, string?, string?) _lastSelection;
+    private bool _ready;
+    private bool _needsPreview;
+    private int _count;
+    private long _total;
     private SaveSelectionMode Selection => Modes[Math.Max(0, Mode.SelectedIndex)];
 
-    public GameEditorWindow() : this(null) { }
+    public GameEditorWindow() => InitializeComponent();
 
-    public GameEditorWindow(GameProfile? profile)
+    internal GameEditorWindow(DesktopSession session, GameProfile? profile) : this()
     {
-        InitializeComponent();
+        _session = session;
         Title = Get(profile == null ? "WindowAddGame" : "WindowSettings");
         _original = profile ?? new GameProfile();
-        Steam.ItemsSource = _library.Select(g => g.Name).ToArray();
+        _needsPreview = profile == null;
         Mode.ItemsSource = new[] { Get("ModeLatest"), Get("ModeSingle"), Get("ModeFilter"), Get("ModeWhole") };
-        Steam.SelectedIndex = Array.FindIndex(_library, g => g.SteamAppId == _original.SteamAppId);
         LoadGame(_original);
         Include.Text = _original.FileFilter;
         Exclude.Text = _original.FileExcludeFilter;
@@ -39,9 +45,18 @@ public partial class GameEditorWindow : Window
         Validate.IsChecked = _original.ValidateBackupSize;
         Tolerance.Value = _original.BackupSizeTolerancePercent;
         EnabledBox.IsChecked = _original.Enabled;
+        _lastFolder = Folder.Text;
+        _lastSelection = CurrentSelection();
         foreach (var field in new[] { Include, Exclude, SingleFile, Saves })
-            field.TextChanged += (_, _) => UpdateFiles();
-        UpdateFiles();
+            field.TextChanged += (_, _) => QueuePreview();
+        Folder.TextChanged += (_, _) =>
+        {
+            if (_lastFolder == Folder.Text) return;
+            _lastFolder = Folder.Text;
+            _ = FindExecutables(false);
+        };
+        Closed += (_, _) => _lifetime.Cancel();
+        _ready = true;
     }
 
     private void LoadGame(GameProfile game)
@@ -54,61 +69,174 @@ public partial class GameEditorWindow : Window
         SteamId.Text = game.SteamAppId;
     }
 
-    private void ShowSteam(object? sender, RoutedEventArgs e) => Steam.IsDropDownOpen = true;
+    private async Task Run(Func<Task> operation)
+    {
+        try
+        {
+            Message.Text = Get("Busy");
+            await operation();
+            if (Message.Text == Get("Busy")) Message.Text = "";
+        }
+        catch (Exception ex) { Message.Text = ex.Message; }
+    }
+
+    private async void ShowSteam(object? sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        var games = await Task.Run(_session.Steam.ScanInstalledGames);
+        if (_lifetime.IsCancellationRequested) return;
+        _library = games;
+        Steam.ItemsSource = games.Select(g => g.Name).ToArray();
+        if (games.Count == 0) Message.Text = Get("SteamNoneFound");
+        else Steam.IsDropDownOpen = true;
+    });
 
     private void SteamSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (Steam.SelectedIndex >= 0) LoadGame(Example);
+        if (Steam.SelectedIndex < 0 || Steam.SelectedIndex >= _library.Count) return;
+        var game = _library[Steam.SelectedIndex];
+        GameName.Text = game.Name;
+        ViaSteam.IsChecked = true;
+        SteamId.Text = game.AppId;
+        if (Folder.Text != game.InstallFolder) Executable.Text = "";
+        Folder.Text = game.InstallFolder;
     }
 
-    private static readonly string[] SampleFiles = ["slot_01.sav", "slot_02.sav", "profile.dat"];
-
-    private async Task PickExample(TextBox field, string titleKey, IEnumerable<string> options)
+    private async void BrowseFolder(object? sender, RoutedEventArgs e) => await Run(async () =>
     {
-        var path = await PromptWindow.Pick(this, titleKey, options.Distinct().ToArray());
-        if (path != null) field.Text = path;
+        if (await Pickers.Folder(this, "BrowseGameFolder") is { } path)
+        {
+            if (Folder.Text != path) Executable.Text = "";
+            Folder.Text = path;
+        }
+    });
+
+    private async void BrowseExe(object? sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        if (await Pickers.Open(this, "BrowseExecutable", Folder.Text) is { } path)
+        {
+            _exe?.Cancel();
+            Executable.Text = path;
+            if (string.IsNullOrWhiteSpace(Folder.Text)) Folder.Text = Path.GetDirectoryName(path);
+        }
+    });
+
+    private async void BrowseSaves(object? sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        if (await Pickers.Folder(this, "BrowseSaveFolder") is { } path) Saves.Text = path;
+    });
+
+    private async void BrowseFile(object? sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        var path = await Pickers.Open(this, "PickSaveFile", Saves.Text);
+        if (path == null) return;
+        var root = Saves.Text;
+        if (string.IsNullOrWhiteSpace(root) ||
+            !path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            Saves.Text = Path.GetDirectoryName(path);
+        SingleFile.Text = Path.GetRelativePath(Saves.Text!, path);
+    });
+
+    private async void FindSaves(object? sender, RoutedEventArgs e) => await Run(async () =>
+    {
+        var name = GameName.Text ?? "";
+        var folder = Folder.Text ?? "";
+        var candidates = await Task.Run(() => _session.Saves.FindCandidates(name, folder));
+        if (_lifetime.IsCancellationRequested) return;
+        if (candidates.Count == 0) Message.Text = Get("SaveFolderCandidateNone");
+        else if (await PromptWindow.Pick(this, "SaveFolderCandidateTitle", candidates.ToArray()) is { } path)
+            Saves.Text = path;
+    });
+
+    private async void RefreshExe(object? sender, RoutedEventArgs e) => await FindExecutables(true);
+
+    private async Task FindExecutables(bool choose)
+    {
+        _exe?.Cancel();
+        var folder = Folder.Text;
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _exe = request;
+        var token = request.Token;
+        try
+        {
+            Message.Text = Get("Scanning");
+            if (!choose) await Task.Delay(400, token);
+            var results = await Task.Run(() => _session.Executables.FindCandidates(folder, token), token);
+            token.ThrowIfCancellationRequested();
+            Message.Text = results.Count == 0 ? Get("NoExe") : "";
+            if (results.Count == 0) return;
+            if (choose)
+            {
+                if (await PromptWindow.Pick(this, "BrowseExecutable", results.ToArray()) is { } path)
+                    Executable.Text = path;
+            }
+            else if (string.IsNullOrWhiteSpace(Executable.Text)) Executable.Text = results[0];
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { if (!token.IsCancellationRequested) Message.Text = ex.Message; }
+        finally { if (_exe == request) _exe = null; }
     }
-
-    private async void ExampleFolder(object? sender, RoutedEventArgs e) =>
-        await PickExample(Folder, "BrowseGameFolder", _library.Select(g => g.GameFolder).Prepend(Example.GameFolder));
-
-    private void RefreshExe(object? sender, RoutedEventArgs e) =>
-        Executable.Text = _library.FirstOrDefault(g => g.GameFolder == Folder.Text)?.ExecutablePath ?? Example.ExecutablePath;
-
-    private async void ExampleExe(object? sender, RoutedEventArgs e) =>
-        await PickExample(Executable, "BrowseExecutable", _library.Select(g => g.ExecutablePath).Prepend(Example.ExecutablePath));
-
-    private async void ExampleSaves(object? sender, RoutedEventArgs e) =>
-        await PickExample(Saves, "BrowseSaveFolder", _library.Select(g => g.SaveFolder).Prepend(Example.SaveFolder));
-
-    private async void ExampleFile(object? sender, RoutedEventArgs e) =>
-        await PickExample(SingleFile, "PickSaveFile", SampleFiles);
-
-    private void RefreshFiles(object? sender, RoutedEventArgs e) => UpdateFiles();
 
     private void ChangeMode(object? sender, SelectionChangedEventArgs e)
     {
         IncludeRow.IsVisible = ExcludeRow.IsVisible = Selection == SaveSelectionMode.Filter;
         SingleRow.IsVisible = Selection == SaveSelectionMode.SingleFile;
-        UpdateFiles();
+        QueuePreview();
     }
 
-    private static bool Matches(string? masks, string file) =>
-        (masks ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(mask => FileSystemName.MatchesSimpleExpression(mask, file, ignoreCase: true));
+    private (string?, SaveSelectionMode, string?, string?, string?) CurrentSelection() =>
+        (Saves.Text, Selection, Include.Text, Exclude.Text, SingleFile.Text);
 
-    private void UpdateFiles()
+    private void QueuePreview()
     {
-        string[] files = string.IsNullOrWhiteSpace(Saves.Text) ? [] : Selection switch
+        if (!_ready || CurrentSelection() == _lastSelection) return;
+        _lastSelection = CurrentSelection();
+        _ = PreviewAsync(true);
+    }
+
+    private async void RefreshFiles(object? sender, RoutedEventArgs e) => await PreviewAsync(false);
+
+    private async Task PreviewAsync(bool delay)
+    {
+        _files?.Cancel();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _files = request;
+        var token = request.Token;
+        _needsPreview = true;
+        _count = 0;
+        Files.ItemsSource = null;
+        FileSummary.Text = Get("Scanning");
+        SaveButton.IsEnabled = false;
+        var probe = new GameProfile
         {
-            SaveSelectionMode.LatestFile => [SampleFiles[0]],
-            SaveSelectionMode.SingleFile => string.IsNullOrWhiteSpace(SingleFile.Text) ? [] : [SingleFile.Text],
-            SaveSelectionMode.Filter => SampleFiles.Where(f => Matches(Include.Text, f) && !Matches(Exclude.Text, f)).ToArray(),
-            _ => SampleFiles
+            SaveFolder = Saves.Text?.Trim() ?? "", SelectionMode = Selection,
+            FileFilter = Include.Text, FileExcludeFilter = Exclude.Text, SingleFilePath = SingleFile.Text
         };
-        Files.ItemsSource = files.Select((file, index) => new SampleFile(
-            file, $"6 {Get("MB")}", _sampleTime.AddMinutes(-12 * index).ToString("dd.MM.yyyy HH:mm:ss"))).ToArray();
-        FileSummary.Text = string.Format(Get("PreviewSummary"), files.Length, $"{files.Length * 6} {Get("MB")}");
+        try
+        {
+            if (delay) await Task.Delay(400, token);
+            var result = await Task.Run(() =>
+            {
+                var files = _session.Backups.GetBackupFilePreview(probe, token);
+                return (files.Count, Size: files.Sum(f => f.SizeBytes), Rows: files.Take(100).ToArray());
+            }, token);
+            token.ThrowIfCancellationRequested();
+            _count = result.Count;
+            _total = result.Size;
+            Files.ItemsSource = result.Rows.Select(f => new FilePreview(f.RelativePath, BackupRow.Format(f.SizeBytes),
+                f.LastWriteUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"))).ToArray();
+            FileSummary.Text = _count == 0 ? Get("PreviewNone") :
+                string.Format(Get("PreviewSummary"), _count, BackupRow.Format(_total)) + (_count > 100 ? Get("FirstHundred") : "");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested) { Message.Text = ex.Message; FileSummary.Text = Get("Error"); }
+        }
+        finally
+        {
+            if (_files == request) { _files = null; SaveButton.IsEnabled = true; }
+        }
     }
 
     private string? ValidationError()
@@ -124,8 +252,14 @@ public partial class GameEditorWindow : Window
         return null;
     }
 
-    private void Save(object? sender, RoutedEventArgs e)
+    private async void Save(object? sender, RoutedEventArgs e)
     {
+        if (CurrentSelection() != _lastSelection)
+        {
+            _lastSelection = CurrentSelection();
+            await PreviewAsync(false);
+        }
+        if (_files != null || _lifetime.IsCancellationRequested) return;
         if (ValidationError() is { } error)
         {
             Message.Foreground = Brushes.IndianRed;
@@ -133,6 +267,14 @@ public partial class GameEditorWindow : Window
             return;
         }
 
+        if (_needsPreview && _count == 0)
+        {
+            Message.Text = Get("ErrNoFiles");
+            return;
+        }
+        if (_needsPreview && _total > 200L * 1024 * 1024 &&
+            !await PromptWindow.Ask(this, "Save", string.Format(Get("LargeBackupConfirm"),
+                BackupRow.Format(_total), _count), "Save")) return;
         Close(new GameProfile
         {
             Id = _original.Id,

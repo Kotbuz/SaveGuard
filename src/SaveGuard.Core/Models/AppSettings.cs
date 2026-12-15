@@ -5,6 +5,13 @@ namespace SaveGuard.Core.Models;
 /// </summary>
 public sealed class AppSettings
 {
+    public AppSettings WithGames(IEnumerable<GameProfile> games)
+    {
+        var copy = (AppSettings)MemberwiseClone();
+        copy.Games = games.ToList();
+        return copy;
+    }
+
     public WindowPlacement? MainWindow { get; set; }
 
     public string Compression { get; set; } = "Optimal";

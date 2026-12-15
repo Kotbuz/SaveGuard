@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
-namespace SaveGuard.Infrastructure.Processes;
+namespace SaveGuard.Platform.Windows.Processes;
 
 /// <summary>
 /// Запускает игру и отслеживает её по имени процесса.
@@ -157,6 +157,8 @@ public sealed class GameLauncher : IGameLauncher, IDisposable
             {
                 try
                 {
+                    if (!string.Equals(process.MainModule?.FileName, game.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+                        continue;
                     _logger.LogInformation("Завершение процесса {Process} (PID {Pid})", processName, process.Id);
                     process.CloseMainWindow();
 
@@ -204,7 +206,9 @@ public sealed class GameLauncher : IGameLauncher, IDisposable
         bool gameRunning;
         try
         {
-            gameRunning = Process.GetProcessesByName(processName).Length > 0;
+            var processes = Process.GetProcessesByName(processName);
+            gameRunning = processes.Length > 0;
+            foreach (var process in processes) process.Dispose();
         }
         catch (Exception)
         {

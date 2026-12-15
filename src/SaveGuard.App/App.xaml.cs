@@ -1,4 +1,5 @@
-﻿using System.Windows;
+using SaveGuard.Platform.Windows;
+using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -16,11 +17,22 @@ namespace SaveGuard.App;
 public partial class App : Application
 {
     private IHost? _host;
+    private Infrastructure.Config.DataDirectoryLease? _lease;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
+        try
+        {
+            _lease = new Infrastructure.Config.DataDirectoryLease(new Infrastructure.Config.AppPaths(), true);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "SaveGuard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
         _host = BuildHost();
 
         // Создаём папки данных приложения и настраиваем логирование.
@@ -97,6 +109,7 @@ public partial class App : Application
         _host?.StopAsync().GetAwaiter().GetResult();
         _host?.Dispose();
         Log.CloseAndFlush();
+        _lease?.Dispose();
         base.OnExit(e);
     }
 
@@ -120,7 +133,7 @@ public partial class App : Application
         builder.Logging.AddSerilog(Log.Logger, dispose: true);
 
         // Регистрация слоёв приложения.
-        builder.Services.AddInfrastructure();
+        builder.Services.AddInfrastructure().AddWindowsServices();
         builder.Services.AddApp();
 
         return builder.Build();

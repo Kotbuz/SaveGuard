@@ -45,6 +45,17 @@ public sealed class JsonConfigStore : IConfigStore
         }
     }
 
+    internal AppSettings LoadStrict()
+    {
+        try
+        {
+            using var stream = File.OpenRead(_paths.ConfigFilePath);
+            return JsonSerializer.Deserialize<AppSettings>(stream, SerializerOptions)
+                ?? throw new JsonException("config.json");
+        }
+        catch (FileNotFoundException) { return CreateDefault(); }
+    }
+
     public void Save(AppSettings settings)
     {
         _paths.EnsureCreated();

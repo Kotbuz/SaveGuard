@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:preview="using:SaveGuard.Desktop.Preview"
+        xmlns:services="using:SaveGuard.Desktop.Services"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SaveGuard.Desktop.Views.GameEditorWindow"
         Width="680" Height="680" MinWidth="610" MinHeight="480"
@@ -14,7 +14,7 @@
             <Grid ColumnDefinitions="144,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
                 <TextBlock Classes="heading" Grid.ColumnSpan="3" Text="{DynamicResource L.GroupGame}"/>
                 <TextBlock Grid.Row="1" Classes="label" Text="{DynamicResource L.SteamLibrary}"/>
-                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="Steam" PlaceholderText="{DynamicResource L.Demo}" SelectionChanged="SteamSelected" ToolTip.Tip="{DynamicResource L.DemoSteam}"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="Steam" SelectionChanged="SteamSelected"/>
                 <Button Grid.Row="1" Grid.Column="2" Content="{DynamicResource L.ScanSteam}" Click="ShowSteam"/>
                 <TextBlock Grid.Row="2" Classes="label" Text="{DynamicResource L.NameLabel}"/>
                 <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="GameName"/>
@@ -29,7 +29,7 @@
                             <TextBlock Classes="label" Text="{DynamicResource L.GameFolderLabel}"/>
                             <TextBox Grid.Column="1" x:Name="Folder"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                                <Button Content="{DynamicResource L.Browse}" x:Name="BrowseGame" Click="ExampleFolder"/>
+                                <Button Content="{DynamicResource L.Browse}" x:Name="BrowseGameButton" Click="BrowseFolder"/>
                             </StackPanel>
                         </Grid>
                         <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8" >
@@ -37,7 +37,7 @@
                             <TextBox Grid.Column="1" x:Name="Executable"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                                 <Button Content="↻" ToolTip.Tip="{DynamicResource L.RefreshExe}" Click="RefreshExe"/>
-                                <Button Content="{DynamicResource L.Browse}" Click="ExampleExe"/>
+                                <Button Content="{DynamicResource L.Browse}" Click="BrowseExe"/>
                             </StackPanel>
                         </Grid>
                         <CheckBox x:Name="ViaSteam" Content="{DynamicResource L.LaunchViaSteam}"/>
@@ -54,8 +54,8 @@
                             <TextBlock Classes="label" Text="{DynamicResource L.SaveFolderLabel}"/>
                             <TextBox Grid.Column="1" x:Name="Saves"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                                <Button Content="{DynamicResource L.Browse}" Click="ExampleSaves"/>
-                                <Button Content="{DynamicResource L.FindSaveFolders}" Click="ExampleSaves"/>
+                                <Button Content="{DynamicResource L.Browse}" Click="BrowseSaves"/>
+                                <Button Content="{DynamicResource L.FindSaveFolders}" Click="FindSaves"/>
                             </StackPanel>
                         </Grid>
                         <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8">
@@ -74,7 +74,7 @@
                             <TextBlock Classes="label" Text="{DynamicResource L.SaveFileLabel}"/>
                             <TextBox Grid.Column="1" x:Name="SingleFile"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                                <Button Content="{DynamicResource L.Pick}" Click="ExampleFile"/>
+                                <Button Content="{DynamicResource L.Pick}" Click="BrowseFile"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -83,7 +83,7 @@
                     <StackPanel Spacing="8">
                         <TextBlock Classes="heading" Text="{DynamicResource L.GroupFilesInBackup}"/>
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Button Content="{DynamicResource L.Refresh}" Click="RefreshFiles"/>
+                            <Button Content="{DynamicResource L.Refresh}" Click="RefreshFiles" x:Name="RefreshButton"/>
                             <TextBlock x:Name="FileSummary" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Classes="panel" Padding="0" ClipToBounds="True">
@@ -97,7 +97,7 @@
                                 </Border>
                                 <ItemsControl x:Name="Files">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="preview:SampleFile">
+                                        <DataTemplate x:DataType="services:FilePreview">
                                             <Grid ColumnDefinitions="*,90,155" Margin="8,4">
                                                 <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Length}"/>
@@ -136,7 +136,7 @@
             </StackPanel>
         </ScrollViewer>
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBlock x:Name="Message" Foreground="{DynamicResource FgSecondary}" Text="{DynamicResource L.DemoOnly}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Message" MaxLines="3" ToolTip.Tip="{Binding #Message.Text}" Foreground="{DynamicResource FgSecondary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <Button x:Name="SaveButton" Grid.Column="1" Classes="primary" Click="Save" Content="{DynamicResource L.Save}"/>
             <Button Grid.Column="2" IsCancel="True" Content="{DynamicResource L.Cancel}" Click="Cancel" x:Name="CancelButton"/>
         </Grid>

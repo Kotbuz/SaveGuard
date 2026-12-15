@@ -1,9 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using SaveGuard.Core;
+using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
-using SaveGuard.Desktop.Preview;
+using SaveGuard.Desktop.Services;
 using static SaveGuard.Desktop.Strings;
 
 namespace SaveGuard.Desktop.Views;
@@ -15,12 +15,16 @@ public sealed record FileRow(string Path, string Description, IBrush Color, stri
 
 public partial class BackupDetailsWindow : Window
 {
-    private readonly IReadOnlyList<SampleBackup> _backups = [];
+    private readonly IReadOnlyList<BackupRow> _backups = [];
+
+    private readonly IBackupArchiveInspector? _inspector;
+    private int _request;
 
     public BackupDetailsWindow() => InitializeComponent();
 
-    internal BackupDetailsWindow(SampleBackup selected, IReadOnlyList<SampleBackup>? history) : this()
+    internal BackupDetailsWindow(IBackupArchiveInspector inspector, BackupRow selected, IReadOnlyList<BackupRow>? history) : this()
     {
+        _inspector = inspector;
         _backups = history ?? [];
         FileTitle.IsVisible = history == null;
         ControlsRow.IsVisible = history != null;
@@ -32,10 +36,19 @@ public partial class BackupDetailsWindow : Window
             ChangeHeader.Text = Get("ColModified");
             BeforeHeader.IsVisible = false;
             AfterHeader.Text = Get("ColSize");
-            Rows.ItemsSource = selected.Files.Select(file => new FileRow(file.RelativePath,
-                file.LastWriteUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
-                Brush("FgSecondary"), "", Size(file.SizeBytes))).ToArray();
-            Summary.Text = string.Format(Get("BackupContentsCount"), selected.Files.Count);
+            Opened += async (_, _) =>
+            {
+                try
+                {
+                    Summary.Text = Get("Busy");
+                    var files = await Task.Run(() => inspector.GetFiles(selected.Entry));
+                    Rows.ItemsSource = files.Select(file => new FileRow(file.RelativePath,
+                        file.LastWriteUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+                        Brush("FgSecondary"), "", Size(file.SizeBytes))).ToArray();
+                    Summary.Text = string.Format(Get("BackupContentsCount"), files.Count);
+                }
+                catch (Exception ex) { Summary.Text = ex.Message; }
+            };
             return;
         }
 
@@ -45,7 +58,7 @@ public partial class BackupDetailsWindow : Window
         int index = Array.IndexOf(history.ToArray(), selected);
         Current.SelectedIndex = Math.Min(index, history.Count - 2);
         Previous.SelectedIndex = Current.SelectedIndex + 1;
-        DisplayComparison();
+        Opened += (_, _) => DisplayComparison();
     }
 
     private static IBrush Brush(string key)
@@ -55,15 +68,11 @@ public partial class BackupDetailsWindow : Window
             ? brush : Brushes.Gray;
     }
 
-    private static string Size(long? bytes) => bytes switch
-    {
-        null => "—",
-        < 1048576 => $"{bytes / 1024} {Get("KB")}",
-        _ => $"{bytes / 1048576d:0.##} {Get("MB")}"
-    };
+    private static string Size(long? bytes) => bytes is long size ? BackupRow.Format(size) : "—";
 
     private void SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        _request++;
         Rows.ItemsSource = null;
         Compare.IsEnabled = Previous.SelectedIndex >= 0 && Current.SelectedIndex >= 0 &&
                             Previous.SelectedIndex != Current.SelectedIndex;
@@ -72,10 +81,21 @@ public partial class BackupDetailsWindow : Window
 
     private void CompareFiles(object? sender, RoutedEventArgs e) => DisplayComparison();
 
-    private void DisplayComparison()
+    private async void DisplayComparison()
     {
-        if (!Compare.IsEnabled) return;
-        var changes = ArchiveComparison.Compare(_backups[Previous.SelectedIndex].Files, _backups[Current.SelectedIndex].Files);
+        if (!Compare.IsEnabled || _inspector == null) return;
+        var previous = _backups[Previous.SelectedIndex].Entry;
+        var current = _backups[Current.SelectedIndex].Entry;
+        var request = ++_request;
+        Summary.Text = Get("Busy");
+        IReadOnlyList<BackupFileChange> changes;
+        try { changes = await Task.Run(() => _inspector.Compare(previous, current)); }
+        catch (Exception ex)
+        {
+            if (_request == request) Summary.Text = ex.Message;
+            return;
+        }
+        if (_request != request) return;
         Rows.ItemsSource = changes.Select(change => new FileRow(
             change.RelativePath, Get("BackupFileChangeType_" + change.ChangeType),
             Brush(change.ChangeType switch

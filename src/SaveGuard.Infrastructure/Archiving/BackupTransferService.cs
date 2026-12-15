@@ -34,14 +34,9 @@ public sealed class BackupTransferService : IBackupTransferService
 
     private void ExportCore(string packagePath, IReadOnlyCollection<GameProfile> games)
     {
-        var tempPath = packagePath + ".tmp";
+        var tempPath = packagePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-
             using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
             {
                 var profilesEntry = archive.CreateEntry(ProfilesEntryName);

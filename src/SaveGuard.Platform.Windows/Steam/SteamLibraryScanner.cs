@@ -1,9 +1,10 @@
+using SaveGuard.Infrastructure.Steam;
 using System.Text;
 using Microsoft.Win32;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
-namespace SaveGuard.Infrastructure.Steam;
+namespace SaveGuard.Platform.Windows.Steam;
 
 /// <summary>
 /// Находит установленный Steam и игры в его библиотеках.

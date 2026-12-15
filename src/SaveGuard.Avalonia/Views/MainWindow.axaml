@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:SaveGuard.Desktop.Views"
         xmlns:models="using:SaveGuard.Core.Models"
-        xmlns:preview="using:SaveGuard.Desktop.Preview"
+        xmlns:services="using:SaveGuard.Desktop.Services"
         x:Class="SaveGuard.Desktop.Views.MainWindow"
         Title="SaveGuard — Avalonia" Width="1060" Height="680" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen">
@@ -15,7 +15,7 @@
                     <TextBlock Text="{DynamicResource L.AppSubtitle}" Foreground="{DynamicResource FgOnHeaderSubtle}" FontSize="11"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource L.Demo}" ToolTip.Tip="{DynamicResource L.DemoOnly}"
+                    <TextBlock Text="{DynamicResource L.Live}" ToolTip.Tip="{DynamicResource L.LiveHint}"
                                Foreground="{DynamicResource FgOnHeaderSubtle}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <Button x:Name="Language" AutomationProperties.Name="{DynamicResource L.LanguageLabel}" Classes="header" Click="ToggleLanguage" ToolTip.Tip="{DynamicResource L.LanguageLabel}" Content="EN"/>
                     <Button x:Name="ThemeButton" AutomationProperties.Name="{DynamicResource L.ThemeLabel}" Classes="header" Click="ToggleTheme" ToolTip.Tip="{DynamicResource L.ThemeLabel}">
@@ -24,7 +24,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <Grid Grid.Row="1" Margin="14,12" ColumnDefinitions="290,*" ColumnSpacing="12">
+        <Grid x:Name="Workspace" Grid.Row="1" Margin="14,12" ColumnDefinitions="290,*" ColumnSpacing="12">
             <Grid RowDefinitions="Auto,*,Auto" RowSpacing="9" ClipToBounds="True">
                 <TextBlock Classes="heading" Text="{DynamicResource L.Games}" Margin="2,0"/>
                 <Border Grid.Row="1" Classes="panel" Padding="4">
@@ -114,7 +114,7 @@
                                         </Border>
                                         <ListBox Grid.Row="1" x:Name="History" SelectionChanged="SelectBackup">
                                             <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="preview:SampleBackup">
+                                                <DataTemplate x:DataType="services:BackupRow">
                                                     <Grid ColumnDefinitions="148,100,82,*" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Timestamp}"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Type}" TextTrimming="CharacterEllipsis"/>

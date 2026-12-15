@@ -1,6 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="../SaveGuard.Platform.Windows/SaveGuard.Platform.Windows.csproj" />
     <ProjectReference Include="..\SaveGuard.Core\SaveGuard.Core.csproj" />
     <ProjectReference Include="..\SaveGuard.Infrastructure\SaveGuard.Infrastructure.csproj" />
   </ItemGroup>

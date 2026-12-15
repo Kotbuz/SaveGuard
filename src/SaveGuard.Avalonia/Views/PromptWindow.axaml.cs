@@ -20,6 +20,8 @@ public partial class PromptWindow : Window
         return dialog;
     }
 
+    public static PromptWindow StartupError(string message) => Create("Error", message, null);
+
     public static Task<bool> Ask(Window owner, string titleKey, string text, string action) =>
         Create(titleKey, text, action).ShowDialog<bool>(owner);
 
@@ -28,7 +30,7 @@ public partial class PromptWindow : Window
 
     public static async Task<string?> Pick(Window owner, string titleKey, string[] paths)
     {
-        var dialog = Create(titleKey, Get("DemoFolder"), "Pick");
+        var dialog = Create(titleKey, Get(titleKey), "Pick");
         dialog.Choices.ItemsSource = paths;
         dialog.Choices.SelectedIndex = 0;
         dialog.Choices.IsVisible = true;

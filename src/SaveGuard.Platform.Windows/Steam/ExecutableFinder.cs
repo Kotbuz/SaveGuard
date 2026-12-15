@@ -1,6 +1,6 @@
 using SaveGuard.Core.Abstractions;
 
-namespace SaveGuard.Infrastructure.Steam;
+namespace SaveGuard.Platform.Windows.Steam;
 
 /// <summary>
 /// Ищет исполняемые файлы (.exe) в папке игры и отсеивает служебные.

@@ -95,6 +95,7 @@ under `%AppData%\SaveGuard\`.
 
 ### Development
 
+Exit SaveGuard 1.1.2 from the tray first. Avalonia uses the same profiles and archives.
 For the Avalonia preview, select `SaveGuard.Avalonia` as the startup project in your IDE.
 See [MIGRATION.md](MIGRATION.md) for the migration plan and test scope.
 
@@ -235,6 +236,7 @@ SaveGuard хранит данные локально в папке:
 
 ### Разработка
 
+Сначала завершите SaveGuard 1.1.2 через трей. Avalonia использует те же профили и архивы.
 Для проверки Avalonia выберите в IDE запускаемый проект `SaveGuard.Avalonia`.
 План переноса и границы тестирования описаны в [MIGRATION.md](MIGRATION.md).
 

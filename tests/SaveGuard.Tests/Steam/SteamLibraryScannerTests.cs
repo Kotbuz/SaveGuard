@@ -1,5 +1,5 @@
 using FluentAssertions;
-using SaveGuard.Infrastructure.Steam;
+using SaveGuard.Platform.Windows.Steam;
 using Xunit;
 
 namespace SaveGuard.Tests.Steam;

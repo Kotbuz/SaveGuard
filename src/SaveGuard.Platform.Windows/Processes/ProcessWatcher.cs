@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
 
-namespace SaveGuard.Infrastructure.Processes;
+namespace SaveGuard.Platform.Windows.Processes;
 
 /// <summary>
 /// Отслеживает запуск процессов игр, запущенных вне SaveGuard, с помощью периодического
@@ -88,7 +88,9 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
             bool isRunning;
             try
             {
-                isRunning = Process.GetProcessesByName(processName).Length > 0;
+                var processes = Process.GetProcessesByName(processName);
+                isRunning = processes.Length > 0;
+                foreach (var process in processes) process.Dispose();
             }
             catch (Exception)
             {
@@ -106,6 +108,7 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
 
         lock (_sync)
         {
+            if (!_enabled || !_watchedGames.TryGetValue(processName, out var current) || current != game) return;
             var alreadyDetected = _detected.ContainsKey(processName);
 
             if (isRunning && !alreadyDetected)

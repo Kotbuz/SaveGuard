@@ -83,7 +83,7 @@ public sealed class BackupHistoryService : IBackupHistoryService
     {
         try
         {
-            if (File.Exists(entry.ArchivePath))
+            lock (BackupService.ArchiveGate)
             {
                 File.Delete(entry.ArchivePath);
             }

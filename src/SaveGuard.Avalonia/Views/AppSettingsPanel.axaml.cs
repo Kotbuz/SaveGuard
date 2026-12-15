@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using SaveGuard.Core.Models;
+using SaveGuard.Desktop.Services;
 using static SaveGuard.Desktop.Strings;
 
 namespace SaveGuard.Desktop.Views;
@@ -12,12 +13,12 @@ namespace SaveGuard.Desktop.Views;
 public partial class AppSettingsPanel : UserControl
 {
     private static readonly string[] CompressionModes = ["Optimal", "Fastest", "NoCompression"];
-    private readonly AppSettings _draft = new() { BackupRootFolder = @"D:\SaveGuard\Backups", Language = "ru" };
+    private AppSettings _draft = new();
     private bool _capturing;
 
     internal event Action? ExportRequested;
     internal event Action? ImportRequested;
-    internal event Action<AppSettings>? Applied;
+    internal event Func<AppSettings, Task>? Applied;
 
     private Window OwnerWindow => (Window)TopLevel.GetTopLevel(this)!;
 
@@ -29,6 +30,16 @@ public partial class AppSettingsPanel : UserControl
         LanguagePicker.SelectedIndex = 1;
         VersionText.Text = typeof(App).Assembly.GetName().Version?.ToString(3);
         Shortcut.AddHandler(KeyDownEvent, OnShortcutKey, RoutingStrategies.Tunnel);
+        ShowShortcut();
+    }
+
+    internal void LoadSettings(AppSettings settings)
+    {
+        _draft = settings.WithGames(settings.Games);
+        DataContext = _draft;
+        ThemePicker.SelectedIndex = settings.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
+        LanguagePicker.SelectedIndex = settings.Language switch { "ru" => 1, "en" => 2, _ => 0 };
+        CompressionPicker.SelectedIndex = Math.Max(0, Array.IndexOf(CompressionModes, settings.Compression));
         ShowShortcut();
     }
 
@@ -48,13 +59,16 @@ public partial class AppSettingsPanel : UserControl
 
     private async void Browse(object? sender, RoutedEventArgs e)
     {
-        var path = await PromptWindow.Pick(OwnerWindow, "BrowseBackupsFolder",
-            [@"D:\SaveGuard\Backups", @"C:\Users\Player\Documents\SaveGuard", @"E:\Games\Backups"]);
-        if (path != null) Folder.SetCurrentValue(TextBox.TextProperty, path);
+        try
+        {
+            var path = await Pickers.Folder(OwnerWindow, "BrowseBackupsFolder");
+            if (path != null) Folder.SetCurrentValue(TextBox.TextProperty, path);
+        }
+        catch (Exception ex) { await PromptWindow.Info(OwnerWindow, "Error", ex.Message); }
     }
 
     private async void TestNotification(object? sender, RoutedEventArgs e) =>
-        await PromptWindow.Info(OwnerWindow, "TestNotificationTitle", Get("DemoNotification"));
+        await PromptWindow.Info(OwnerWindow, "TestNotificationTitle", Get("SystemLater"));
 
     private async void CheckUpdates(object? sender, RoutedEventArgs e) =>
         await PromptWindow.Info(OwnerWindow, "CheckUpdates", Get("DemoUpdates"));
@@ -109,7 +123,7 @@ public partial class AppSettingsPanel : UserControl
         _draft.Theme = ThemePicker.SelectedIndex switch { 1 => "Light", 2 => "Dark", _ => "System" };
         _draft.Language = LanguagePicker.SelectedIndex switch { 1 => "ru", 2 => "en", _ => "System" };
         _draft.Compression = CompressionModes[CompressionPicker.SelectedIndex];
-        Applied?.Invoke(_draft);
+        if (Applied != null) await Applied(_draft);
         ShowShortcut();
     }
 }

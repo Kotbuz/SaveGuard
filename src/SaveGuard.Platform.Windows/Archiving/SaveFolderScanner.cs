@@ -1,6 +1,6 @@
 using SaveGuard.Core.Abstractions;
 
-namespace SaveGuard.Infrastructure.Archiving;
+namespace SaveGuard.Platform.Windows.Archiving;
 
 /// <summary>Ищет вероятные папки сохранений в стандартных Windows-каталогах и папке игры.</summary>
 public sealed class SaveFolderScanner : ISaveFolderScanner

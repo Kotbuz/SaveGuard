@@ -97,8 +97,64 @@ public sealed class AppPaths : IAppPaths
         }
     }
 
-    public string GetGameBackupsFolder(Guid gameProfileId) =>
-        Path.Combine(BackupsFolder, gameProfileId.ToString("N"));
+    internal Action? BeforeAccess { get; set; }
+
+    internal void UseExistingBackupsFolder(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        if (!Path.IsPathFullyQualified(folder)) throw new InvalidDataException(folder);
+        BackupsFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+    }
+
+    internal void ChangeBackupLocation(string folder, Action saveConfig)
+    {
+        if (!Path.IsPathFullyQualified(folder)) throw new InvalidDataException(folder);
+        var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (IsSamePath(target, BackupsFolder))
+        {
+            saveConfig();
+            return;
+        }
+        if (IsPathInside(target, BackupsFolder) || IsPathInside(BackupsFolder, target))
+            throw new InvalidOperationException("Папки архивов не должны быть вложены друг в друга.");
+
+        // Old WPF clients migrate the default directory on startup. Leaving stale ZIPs there can overwrite newer backups.
+        Directory.CreateDirectory(target);
+        var moved = new Stack<(string Source, string Target)>();
+        try
+        {
+            if (Directory.Exists(BackupsFolder))
+            {
+                foreach (var dir in new DirectoryInfo(BackupsFolder).EnumerateDirectories())
+                {
+                    if (!Guid.TryParseExact(dir.Name, "N", out _)) continue;
+                    if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(dir.FullName);
+                    var destination = Directory.CreateDirectory(Path.Combine(target, dir.Name));
+                    if (destination.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(destination.FullName);
+                    foreach (var file in dir.EnumerateFiles("*.zip"))
+                    {
+                        if (file.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(file.FullName);
+                        var path = Path.Combine(destination.FullName, file.Name);
+                        File.Move(file.FullName, path);
+                        moved.Push((file.FullName, path));
+                    }
+                }
+            }
+            saveConfig();
+            BackupsFolder = target;
+        }
+        catch
+        {
+            foreach (var (source, path) in moved) File.Move(path, source);
+            throw;
+        }
+    }
+
+    public string GetGameBackupsFolder(Guid gameProfileId)
+    {
+        BeforeAccess?.Invoke();
+        return Path.Combine(BackupsFolder, gameProfileId.ToString("N"));
+    }
 
     public void EnsureCreated()
     {
