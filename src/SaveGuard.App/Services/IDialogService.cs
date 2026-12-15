@@ -20,6 +20,8 @@ public interface IDialogService
     /// <summary>Открывает диалог сохранения файла. Возвращает путь или null при отмене.</summary>
     string? SaveFile(string title, string filter, string? suggestedFileName = null);
 
+    void PrepareGameEditor();
+
     /// <summary>
     /// Открывает окно редактора игры. Возвращает true, если пользователь сохранил изменения.
     /// </summary>

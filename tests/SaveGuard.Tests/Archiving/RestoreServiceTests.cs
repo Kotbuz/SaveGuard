@@ -113,6 +113,53 @@ public sealed class RestoreServiceTests : IDisposable
         File.ReadAllText(Path.Combine(nested, "config.dat")).Should().Be("nested-content");
     }
 
+    [Fact]
+    public void RestoreRollsBackWhenSecondFileIsLocked()
+    {
+        var game = NewGame();
+        var a = Path.Combine(_savesFolder, "a");
+        var b = Path.Combine(_savesFolder, "b");
+        File.WriteAllText(a, "old");
+        File.WriteAllText(b, "old");
+        var archive = _backupService.CreateBackup(game, BackupReason.Manual);
+        File.WriteAllText(a, "current");
+        using var locked = File.Open(b, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        _restoreService.Restore(game, archive, false).Success.Should().BeFalse();
+        File.ReadAllText(a).Should().Be("current");
+        _restoreService.Restore(game, archive).SafetyBackupFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void OnlyExplicitFullRestoreRemovesExtraFiles()
+    {
+        var game = NewGame();
+        File.WriteAllText(Path.Combine(_savesFolder, "a"), "old");
+        var archive = _backupService.CreateBackup(game, BackupReason.Manual);
+        var extra = Path.Combine(_savesFolder, "extra");
+        File.WriteAllText(extra, "current");
+        _restoreService.Restore(game, archive).Success.Should().BeTrue();
+        File.Exists(extra).Should().BeTrue();
+        _restoreService.Restore(game, archive, replaceFolder: true).Success.Should().BeTrue();
+        File.Exists(extra).Should().BeFalse();
+    }
+
+    [Fact]
+    public void SafetyCopyIncludesOverwrittenFilesOutsideCurrentFilter()
+    {
+        var game = NewGame();
+        var path = Path.Combine(_savesFolder, "slot.dat");
+        File.WriteAllText(path, "old");
+        var entry = _backupService.CreateBackup(game, BackupReason.Manual);
+        File.WriteAllText(path, "current");
+        game.SelectionMode = SaveSelectionMode.Filter;
+        game.FileFilter = "*.sav";
+        var result = _restoreService.Restore(game, entry);
+        result.Success.Should().BeTrue();
+        using var safety = ZipFile.OpenRead(result.PreRestoreBackup!.ArchivePath);
+        using var reader = new StreamReader(safety.GetEntry("slot.dat")!.Open());
+        reader.ReadToEnd().Should().Be("current");
+    }
+
     private GameProfile NewGame() => new()
     {
         Name = "Test Game",

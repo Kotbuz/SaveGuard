@@ -14,5 +14,5 @@ public interface IRestoreService
     /// <param name="game">Профиль игры.</param>
     /// <param name="entry">Запись о бэкапе для восстановления.</param>
     /// <param name="createSafetyBackup">Создавать ли страховочный бэкап текущего состояния.</param>
-    RestoreResult Restore(GameProfile game, BackupEntry entry, bool createSafetyBackup = true);
+    RestoreResult Restore(GameProfile game, BackupEntry entry, bool createSafetyBackup = true, bool replaceFolder = false);
 }

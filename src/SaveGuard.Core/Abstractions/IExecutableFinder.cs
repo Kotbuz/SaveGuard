@@ -11,5 +11,5 @@ public interface IExecutableFinder
     /// Служебные файлы (vcredist, unitycrashhandler, redist и т.п.) исключаются.
     /// </summary>
     /// <param name="gameFolder">Папка установки игры.</param>
-    IReadOnlyList<string> FindCandidates(string gameFolder);
+    IReadOnlyList<string> FindCandidates(string gameFolder, CancellationToken token = default);
 }

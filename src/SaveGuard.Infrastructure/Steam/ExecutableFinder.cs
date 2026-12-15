@@ -33,26 +33,27 @@ public sealed class ExecutableFinder : IExecutableFinder
         "Support", "Tools", "Engine", "EasyAntiCheat", "BattlEye",
     };
 
-    public IReadOnlyList<string> FindCandidates(string gameFolder)
+    public IReadOnlyList<string> FindCandidates(string gameFolder, CancellationToken token = default)
     {
         if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
         {
             return Array.Empty<string>();
         }
 
-        List<string> files;
-        try
-        {
-            files = Directory
-                .EnumerateFiles(gameFolder, "*.exe", SearchOption.AllDirectories)
-                .Where(path => !IsInServiceFolder(gameFolder, path))
-                .Where(path => !IsServiceExecutable(Path.GetFileName(path)))
-                .ToList();
-        }
-        catch (Exception)
-        {
-            return Array.Empty<string>();
-        }
+        token.ThrowIfCancellationRequested();
+        var files = Directory.EnumerateFiles(gameFolder, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = false,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+            })
+            .Where(path =>
+            {
+                token.ThrowIfCancellationRequested();
+                return path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+            })
+            .Where(path => !IsInServiceFolder(gameFolder, path))
+            .Where(path => !IsServiceExecutable(Path.GetFileName(path)));
 
         return files
             .OrderByDescending(path => Score(path, gameFolder))

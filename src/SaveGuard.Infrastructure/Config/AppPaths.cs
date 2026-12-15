@@ -37,6 +37,11 @@ public sealed class AppPaths : IAppPaths
 
     public bool SetBackupsFolder(string? folder)
     {
+        lock (Archiving.BackupService.ArchiveGate) return SetBackupsFolderCore(folder);
+    }
+
+    private bool SetBackupsFolderCore(string? folder)
+    {
         var defaultFolder = Path.Combine(RootFolder, "backups");
 
         string? resolved;

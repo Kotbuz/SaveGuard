@@ -141,14 +141,8 @@ public sealed partial class GameEditorViewModel : ObservableObject
         _backupSizeTolerancePercent = game.BackupSizeTolerancePercent;
         _launchViaSteam = game.LaunchViaSteam;
         _steamAppId = game.SteamAppId ?? string.Empty;
-        _previewSummary = _loc["PreviewNoFolder"];
-
-        if (!string.IsNullOrEmpty(_gameFolder))
-        {
-            RefreshExecutableCandidates();
-        }
-
-        RefreshPreview();
+        _previewSummary = string.IsNullOrWhiteSpace(_saveFolder) ? _loc["PreviewNoFolder"] : "";
+        _requiresPreview = string.IsNullOrWhiteSpace(game.Name) || string.IsNullOrWhiteSpace(_saveFolder);
     }
 
     /// <summary>Заголовок окна (добавление или редактирование).</summary>
@@ -162,12 +156,12 @@ public sealed partial class GameEditorViewModel : ObservableObject
     public bool IsSingleFileMode => SelectionMode == SaveSelectionMode.SingleFile;
 
     [RelayCommand]
-    private void ScanSteam()
+    private async Task ScanSteam()
     {
         try
         {
             SteamGames.Clear();
-            var games = _steamScanner.ScanInstalledGames();
+            var games = await Task.Run(() => _steamScanner.ScanInstalledGames());
             foreach (var game in games)
             {
                 SteamGames.Add(game);
@@ -195,7 +189,6 @@ public sealed partial class GameEditorViewModel : ObservableObject
         }
 
         GameFolder = folder;
-        RefreshExecutableCandidates();
     }
 
     [RelayCommand]
@@ -209,18 +202,18 @@ public sealed partial class GameEditorViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void FindSaveFolders()
+    private async Task FindSaveFolders()
     {
         try
         {
-            var candidates = _saveFolderScanner.FindCandidates(Name, GameFolder);
+            var candidates = await Task.Run(() => _saveFolderScanner.FindCandidates(Name, GameFolder));
             foreach (var candidate in candidates)
             {
-                var preview = _backupService.GetBackupFilePreview(new GameProfile
+                var preview = await Task.Run(() => _backupService.GetBackupFilePreview(new GameProfile
                 {
                     SaveFolder = candidate,
                     SelectionMode = SaveSelectionMode.WholeFolder,
-                });
+                }));
                 var sample = string.Join(", ", preview.Take(3).Select(file => file.RelativePath));
 
                 if (_dialogs.Confirm(
@@ -272,7 +265,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
         }
 
         if (!string.IsNullOrWhiteSpace(SaveFolder) &&
-            file.StartsWith(SaveFolder, StringComparison.OrdinalIgnoreCase))
+            file.StartsWith(Path.TrimEndingDirectorySeparator(SaveFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
             SelectedSingleFile = Path.GetRelativePath(SaveFolder, file);
         }
@@ -287,9 +280,19 @@ public sealed partial class GameEditorViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void RefreshPreview() => UpdatePreview();
+    private void RefreshPreview() => _ = UpdatePreviewAsync();
 
-    [RelayCommand]
+    private CancellationTokenSource? _preview;
+    private CancellationTokenSource? _executables;
+    private int _previewCount;
+    private bool _requiresPreview;
+    [ObservableProperty] private string _exeStatus = string.Empty;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private bool _previewPending;
+    private bool CanSave() => !PreviewPending;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save()
     {
         if (string.IsNullOrWhiteSpace(Name))
@@ -328,7 +331,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
             return;
         }
 
-        if (PreviewFiles.Count == 0)
+        if (_requiresPreview && PreviewFiles.Count == 0)
         {
             _dialogs.ShowError(_loc["ErrNoFiles"]);
             return;
@@ -338,7 +341,7 @@ public sealed partial class GameEditorViewModel : ObservableObject
                 _loc.Format(
                     "LargeBackupConfirm",
                     MainViewModel.FormatSize(PreviewTotalSize),
-                    PreviewFiles.Count)))
+                    _previewCount)))
         {
             return;
         }
@@ -377,11 +380,10 @@ public sealed partial class GameEditorViewModel : ObservableObject
         }
 
         Name = value.Name;
+        if (GameFolder != value.InstallFolder) ExecutablePath = string.Empty;
         GameFolder = value.InstallFolder;
-        _original.SteamAppId = value.AppId;
         SteamAppId = value.AppId;
         LaunchViaSteam = true;
-        RefreshExecutableCandidates();
     }
 
     partial void OnGameFolderChanged(string value) => RefreshExecutableCandidates();
@@ -401,63 +403,107 @@ public sealed partial class GameEditorViewModel : ObservableObject
 
     partial void OnSelectedSingleFileChanged(string? value) => RefreshPreview();
 
-    private void UpdatePreview()
+    private async Task UpdatePreviewAsync()
     {
-        PreviewFiles.Clear();
-
-        if (string.IsNullOrWhiteSpace(SaveFolder) || !Directory.Exists(SaveFolder))
+        _requiresPreview = true;
+        _preview?.Cancel();
+        using var request = new CancellationTokenSource();
+        _preview = request;
+        PreviewPending = true;
+        try
         {
-            PreviewSummary = _loc["PreviewNoFolder"];
-            PreviewTotalSize = 0;
+            PreviewFiles.Clear();
             IsPreviewLarge = false;
-            return;
+            PreviewTotalSize = 0;
+
+            if (string.IsNullOrWhiteSpace(SaveFolder))
+            {
+                PreviewSummary = _loc["PreviewNoFolder"];
+                return;
+            }
+
+            // Собираем временный профиль из текущих значений для предпросмотра.
+            var probe = new GameProfile
+            {
+                SaveFolder = SaveFolder,
+                SelectionMode = SelectionMode,
+                FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim(),
+                FileExcludeFilter = string.IsNullOrWhiteSpace(FileExcludeFilter)
+                    ? null
+                    : FileExcludeFilter.Trim(),
+                SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile,
+            };
+
+            PreviewSummary = _loc["Scanning"];
+            var token = request.Token;
+            await Task.Delay(400, token);
+            var result = await Task.Run(() =>
+            {
+                if (!Directory.Exists(probe.SaveFolder)) throw new DirectoryNotFoundException(probe.SaveFolder);
+                var files = _backupService.GetBackupFilePreview(probe, token);
+                return (files.Count, Size: files.Sum(f => f.SizeBytes), Rows: files.Take(100).ToArray());
+            }, token);
+            token.ThrowIfCancellationRequested();
+            foreach (var file in result.Rows) PreviewFiles.Add(file);
+            _previewCount = result.Count;
+            PreviewTotalSize = result.Size;
+            IsPreviewLarge = PreviewTotalSize > LargeBackupThresholdBytes;
+            PreviewSummary = result.Count == 0 ? _loc["PreviewNone"]
+                : _loc.Format("PreviewSummary", result.Count, MainViewModel.FormatSize(result.Size))
+                  + (result.Count > 100 ? _loc["FirstHundred"] : "");
         }
-
-        // Собираем временный профиль из текущих значений для предпросмотра.
-        var probe = new GameProfile
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            SaveFolder = SaveFolder,
-            SelectionMode = SelectionMode,
-            FileFilter = string.IsNullOrWhiteSpace(FileFilter) ? null : FileFilter.Trim(),
-            FileExcludeFilter = string.IsNullOrWhiteSpace(FileExcludeFilter)
-                ? null
-                : FileExcludeFilter.Trim(),
-            SingleFilePath = string.IsNullOrWhiteSpace(SelectedSingleFile) ? null : SelectedSingleFile,
-        };
-
-        var files = _backupService.GetBackupFilePreview(probe);
-        foreach (var file in files)
-        {
-            PreviewFiles.Add(file);
+            if (!request.IsCancellationRequested) PreviewSummary = _loc.Format("SaveFolderSearchError", ex.Message);
         }
-
-        PreviewTotalSize = files.Sum(f => f.SizeBytes);
-        IsPreviewLarge = PreviewTotalSize > LargeBackupThresholdBytes;
-
-        PreviewSummary = files.Count == 0
-            ? _loc["PreviewNone"]
-            : _loc.Format("PreviewSummary", files.Count, MainViewModel.FormatSize(PreviewTotalSize));
+        finally
+        {
+            if (_preview == request)
+            {
+                _preview = null;
+                PreviewPending = false;
+            }
+        }
     }
 
-    private void RefreshExecutableCandidates()
+    [RelayCommand]
+    private void RefreshExecutableCandidates() => _ = ScanExecutablesAsync();
+
+    private async Task ScanExecutablesAsync()
     {
-        ExecutableCandidates.Clear();
-
-        if (string.IsNullOrWhiteSpace(GameFolder) || !Directory.Exists(GameFolder))
+        _executables?.Cancel();
+        using var request = new CancellationTokenSource();
+        _executables = request;
+        var folder = GameFolder;
+        var token = request.Token;
+        ExeStatus = _loc["Scanning"];
+        try
         {
-            return;
+            await Task.Delay(400, token);
+            var paths = await Task.Run(() => _executableFinder.FindCandidates(folder, token), token);
+            token.ThrowIfCancellationRequested();
+            var previous = ExecutablePath;
+            ExecutableCandidates.Clear();
+            foreach (var path in paths) ExecutableCandidates.Add(path);
+            ExecutablePath = string.IsNullOrWhiteSpace(previous) ? paths.FirstOrDefault() ?? "" : previous;
+            ExeStatus = paths.Count == 0 ? _loc["NoExe"] : "";
         }
-
-        foreach (var candidate in _executableFinder.FindCandidates(GameFolder))
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
         {
-            ExecutableCandidates.Add(candidate);
+            if (!token.IsCancellationRequested) ExeStatus = ex.Message;
         }
-
-        // Если путь к exe ещё не задан — подставляем лучшего кандидата.
-        if (string.IsNullOrWhiteSpace(ExecutablePath) && ExecutableCandidates.Count > 0)
+        finally
         {
-            ExecutablePath = ExecutableCandidates[0];
+            if (_executables == request) _executables = null;
         }
+    }
+
+    public void CancelScans()
+    {
+        _preview?.Cancel();
+        _executables?.Cancel();
     }
 
     private void Close(bool result)

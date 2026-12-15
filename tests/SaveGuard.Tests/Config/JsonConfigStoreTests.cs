@@ -32,6 +32,14 @@ public sealed class JsonConfigStoreTests : IDisposable
     }
 
     [Fact]
+    public void WindowPlacementSurvivesRestartOnSecondaryMonitor()
+    {
+        var placement = new WindowPlacement(-1500, 130, 1200, 760, true);
+        _store.Save(new AppSettings { MainWindow = placement });
+        new JsonConfigStore(_paths).Load().MainWindow.Should().Be(placement);
+    }
+
+    [Fact]
     public void SaveThenLoad_RoundTripsValues()
     {
         var original = new AppSettings

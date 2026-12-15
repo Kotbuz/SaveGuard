@@ -97,6 +97,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSelectedGame => SelectedGame is not null;
 
     /// <summary>Есть ли выбранный бэкап.</summary>
+    [ObservableProperty] private bool _replaceFolder;
+    public bool CanReplaceFolder => SelectedGame?.SelectionMode == SaveSelectionMode.WholeFolder;
     public bool HasSelectedBackup => SelectedBackup is not null;
 
     public bool CanCompareBackups => SelectedBackup is not null && Backups.Count > 1;
@@ -112,6 +114,24 @@ public sealed partial class MainViewModel : ObservableObject
             : _loc.Format("BackupsCount", Backups.Count, FormatSize(Backups.Sum(b => b.SizeBytes)));
 
     /// <summary>Сворачивать ли окно в трей при закрытии.</summary>
+    public WindowPlacement? MainWindowPlacement => _settings.MainWindow;
+
+    public void SaveWindowPlacement(WindowPlacement placement)
+    {
+        if (_settings.MainWindow == placement) return;
+        var previous = _settings.MainWindow;
+        _settings.MainWindow = placement;
+        try
+        {
+            _configStore.Save(_settings);
+        }
+        catch (Exception ex)
+        {
+            _settings.MainWindow = previous;
+            _logger.LogWarning(ex, "Failed to save window placement");
+        }
+    }
+
     public bool MinimizeToTray => _settings.MinimizeToTray;
 
     /// <summary>Глобальная горячая клавиша быстрого бэкапа.</summary>
@@ -171,6 +191,7 @@ public sealed partial class MainViewModel : ObservableObject
         _logger = logger;
 
         _settings = _configStore.Load();
+        _backupService.Compression = _settings.Compression;
         AppSettings = _settingsFactory.Create(_settings);
         _watchModeEnabled = _settings.WatchModeEnabled;
         _statusText = _loc["Ready"];
@@ -223,7 +244,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ApplySettings()
+    private async Task ApplySettings()
     {
         var viewModel = AppSettings;
 
@@ -238,12 +259,14 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.CheckUpdatesOnStartup = viewModel.CheckUpdatesOnStartup;
         _settings.Theme = viewModel.Theme;
         _settings.Language = viewModel.Language;
+        _backupService.Compression = _settings.Compression = viewModel.Compression;
         _settings.StartInTray = viewModel.StartInTray;
         _settings.QuickBackupHotkey = string.IsNullOrWhiteSpace(viewModel.QuickBackupHotkey)
             ? null
             : viewModel.QuickBackupHotkey.Trim();
 
-        if (!_appPaths.SetBackupsFolder(viewModel.BackupsFolder))
+        var folder = viewModel.BackupsFolder;
+        if (!await Task.Run(() => _appPaths.SetBackupsFolder(folder)))
         {
             _dialogs.ShowError(_loc.Format("ErrBackupsFolder", viewModel.BackupsFolder));
             viewModel.BackupsFolder = _appPaths.BackupsFolder;
@@ -528,16 +551,18 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
     private async Task CreateBackupAsync()
     {
+        var game = SelectedGame!;
         await RunBackupAsync(
-            () => _backupService.CreateBackup(SelectedGame!, BackupReason.Manual),
+            () => _backupService.CreateBackup(game, BackupReason.Manual),
             "BackupCreated");
     }
 
     [RelayCommand(CanExecute = nameof(CanRunBackup))]
     private async Task CreateQuickBackupAsync()
     {
+        var game = SelectedGame!;
         await RunBackupAsync(
-            () => _backupService.CreateQuickBackup(SelectedGame!),
+            () => _backupService.CreateQuickBackup(game),
             "QuickBackupCreated",
             NotificationCategory.QuickBackup);
     }
@@ -591,7 +616,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ViewBackupContents()
+    private async Task ViewBackupContents()
     {
         if (SelectedBackup is null)
         {
@@ -605,7 +630,7 @@ public sealed partial class MainViewModel : ObservableObject
                 _loc,
                 _dialogs,
                 _loggerFactory.CreateLogger<BackupDetailsViewModel>());
-            viewModel.ShowContents(SelectedBackup);
+            await viewModel.ShowContentsAsync(SelectedBackup);
             _dialogs.ShowBackupDetails(viewModel);
         }
         catch (Exception ex)
@@ -641,6 +666,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var entry = SelectedBackup;
+        var game = SelectedGame;
+        var replace = ReplaceFolder;
+        ReplaceFolder = false;
+        if (replace && !_dialogs.Confirm(_loc.Format("FullWarning", game.SaveFolder))) return;
         var when = entry.CreatedUtc.ToLocalTime().ToString("g");
 
         // Если игра запущена — предупреждаем, но не запрещаем восстановление.
@@ -667,7 +696,16 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var result = await Task.Run(
-                () => _restoreService.Restore(SelectedGame, entry, createSafetyBackup: true));
+                () => _restoreService.Restore(game, entry, true, replace));
+            if (result.SafetyBackupFailed)
+            {
+                if (!_dialogs.Confirm(_loc.Format("UnsafeRestore", result.Message)))
+                {
+                    StatusText = _loc["Ready"];
+                    return;
+                }
+                result = await Task.Run(() => _restoreService.Restore(game, entry, false, replace));
+            }
 
             if (result.Success)
             {
@@ -735,8 +773,12 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private int _historyRequest;
+
     [RelayCommand]
-    private void RefreshHistory()
+    private void RefreshHistory() => _ = LoadHistoryAsync();
+
+    private async Task LoadHistoryAsync()
     {
         Backups.Clear();
         if (SelectedGame is null)
@@ -746,7 +788,21 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        foreach (var entry in _historyService.GetHistory(SelectedGame))
+        var game = SelectedGame;
+        var request = ++_historyRequest;
+        IReadOnlyList<BackupEntry> entries;
+        try
+        {
+            entries = await Task.Run(() => _historyService.GetHistory(game));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "History read failed");
+            return;
+        }
+
+        if (request != _historyRequest || game != SelectedGame) return;
+        foreach (var entry in entries)
         {
             Backups.Add(entry);
         }
@@ -757,6 +813,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedGameChanged(GameProfile? value)
     {
         OnPropertyChanged(nameof(HasSelectedGame));
+        OnPropertyChanged(nameof(CanReplaceFolder));
         OnPropertyChanged(nameof(SelectedGameName));
         LaunchGameCommand.NotifyCanExecuteChanged();
         StopGameCommand.NotifyCanExecuteChanged();
@@ -791,6 +848,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedBackupChanged(BackupEntry? value)
     {
+        ReplaceFolder = false;
         OnPropertyChanged(nameof(HasSelectedBackup));
         OnPropertyChanged(nameof(CanCompareBackups));
     }
@@ -914,11 +972,26 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             try
             {
-                var entry = _backupService.CreateBackup(game, BackupReason.Auto);
+                BackupEntry? entry;
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        entry = _backupService.CreateIfChanged(game);
+                        break;
+                    }
+                    catch (Exception ex) when (attempt < 3 &&
+                        ex is IOException or UnauthorizedAccessException or BackupValidationException)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(5));
+                    }
+                }
+
+                if (entry is null) return;
                 RunOnUi(() =>
                 {
                     StatusText = _loc["FinalBackupCreated"];

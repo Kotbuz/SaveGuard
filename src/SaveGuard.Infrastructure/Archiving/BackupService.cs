@@ -23,7 +23,69 @@ public sealed class BackupService : IBackupService
         _logger = logger;
     }
 
+    internal static readonly object ArchiveGate = new();
+    private readonly Dictionary<Guid, (string Signature, string Path)> _lastAutomatic = new();
+    public string Compression { private get; set; } = "Optimal";
+
+    public BackupEntry? CreateIfChanged(GameProfile game) => CreateIfChanged(game, null, out _);
+
+    public BackupEntry? CreateIfChanged(GameProfile game, string? baseline, out string signature)
+    {
+        lock (ArchiveGate)
+        {
+            var files = SaveFileCollector.CollectFiles(game);
+            signature = SaveFileCollector.ComputeSignature(game, files);
+            if (signature == baseline) return null;
+            if (_lastAutomatic.TryGetValue(game.Id, out var previous) &&
+                previous.Signature == signature && File.Exists(previous.Path)) return null;
+            var worker = Thread.CurrentThread;
+            var priority = worker.Priority;
+            try
+            {
+                worker.Priority = ThreadPriority.BelowNormal;
+                return WriteBackup(game, BackupReason.Auto, files, signature);
+            }
+            finally
+            {
+                worker.Priority = priority;
+            }
+        }
+    }
+
+    public BackupEntry? CreateSafetyBackup(GameProfile game, IReadOnlyList<string> replacementPaths)
+    {
+        lock (ArchiveGate)
+        {
+            var files = SaveFileCollector.CollectFiles(game)
+                .Select(path => Path.GetFullPath(path))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in replacementPaths)
+            {
+                try
+                {
+                    if (File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
+                        throw new InvalidDataException(target);
+                    files.Add(target);
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+            }
+
+            return files.Count == 0 ? null : WriteBackup(game, BackupReason.PreRestore, files.ToArray(), null);
+        }
+    }
+
     public BackupEntry CreateBackup(GameProfile game, BackupReason reason)
+    {
+        lock (ArchiveGate)
+        {
+            var files = SaveFileCollector.CollectFiles(game);
+            return WriteBackup(game, reason, files, reason == BackupReason.Auto
+                ? SaveFileCollector.ComputeSignature(game, files) : null);
+        }
+    }
+
+    private BackupEntry WriteBackup(GameProfile game, BackupReason reason, IReadOnlyList<string> files, string? signature)
     {
         var createdUtc = DateTime.UtcNow;
         var fileName = BackupArchiveNaming.BuildArchiveFileName(createdUtc, reason);
@@ -31,33 +93,32 @@ public sealed class BackupService : IBackupService
         Directory.CreateDirectory(gameFolder);
         var archivePath = Path.Combine(gameFolder, fileName);
 
-        var entry = CreateArchive(game, archivePath, createdUtc, reason, isQuick: false);
+        while (File.Exists(archivePath))
+        {
+            createdUtc = createdUtc.AddSeconds(1);
+            archivePath = Path.Combine(gameFolder, BackupArchiveNaming.BuildArchiveFileName(createdUtc, reason));
+        }
+
+        var entry = CreateArchive(game, archivePath, createdUtc, reason, false, files);
+        if (signature != null) _lastAutomatic[game.Id] = (signature, entry.ArchivePath);
 
         // Сразу применяем ротацию к обычным бэкапам.
-        ApplyRetention(game);
+        if (reason != BackupReason.PreRestore) ApplyRetention(game);
 
         return entry;
     }
 
     public BackupEntry CreateQuickBackup(GameProfile game)
     {
+        lock (ArchiveGate) return WriteQuick(game);
+    }
+
+    private BackupEntry WriteQuick(GameProfile game)
+    {
         var createdUtc = DateTime.UtcNow;
         var gameFolder = _paths.GetGameBackupsFolder(game.Id);
         Directory.CreateDirectory(gameFolder);
         var archivePath = Path.Combine(gameFolder, BackupArchiveNaming.QuickArchiveFileName);
-
-        // Быстрый бэкап перезаписывается — удаляем предыдущий файл.
-        if (File.Exists(archivePath))
-        {
-            try
-            {
-                File.Delete(archivePath);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Не удалось удалить предыдущий quick.zip для игры {Game}", game.Name);
-            }
-        }
 
         return CreateArchive(game, archivePath, createdUtc, BackupReason.Quick, isQuick: true);
     }
@@ -110,17 +171,17 @@ public sealed class BackupService : IBackupService
         }
     }
 
-    public IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game) =>
-        SaveFileCollector.DescribeFiles(game);
+    public IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game, CancellationToken token = default) =>
+        SaveFileCollector.DescribeFiles(game, token);
 
     private BackupEntry CreateArchive(
         GameProfile game,
         string archivePath,
         DateTime createdUtc,
         BackupReason reason,
-        bool isQuick)
+        bool isQuick, IReadOnlyList<string>? files = null)
     {
-        var files = SaveFileCollector.CollectFiles(game);
+        files ??= SaveFileCollector.CollectFiles(game);
         if (files.Count == 0)
         {
             throw new InvalidOperationException(
@@ -140,9 +201,15 @@ public sealed class BackupService : IBackupService
             using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
             {
+                var level = Compression switch
+                {
+                    "Fastest" => CompressionLevel.Fastest,
+                    "NoCompression" => CompressionLevel.NoCompression,
+                    _ => CompressionLevel.Optimal,
+                };
                 foreach (var file in files)
                 {
-                    AddFileToArchive(archive, game.SaveFolder, file);
+                    AddFileToArchive(archive, game.SaveFolder, file, level);
                 }
             }
 
@@ -156,6 +223,8 @@ public sealed class BackupService : IBackupService
             {
                 ValidateSize(game, tempSize);
             }
+
+            File.Move(tempPath, archivePath, overwrite: true);
         }
         catch (Exception)
         {
@@ -163,7 +232,6 @@ public sealed class BackupService : IBackupService
             throw;
         }
 
-        File.Move(tempPath, archivePath, overwrite: true);
 
         var size = new FileInfo(archivePath).Length;
         _logger.LogInformation(
@@ -186,6 +254,7 @@ public sealed class BackupService : IBackupService
         IReadOnlyCollection<string> expectedEntryNames)
     {
         using var archive = ZipFile.OpenRead(archivePath);
+        RestoreService.CheckLimits(archive);
         var actualEntryNames = archive.Entries.Select(entry => entry.FullName).ToArray();
         var actualEntryNameSet = actualEntryNames.ToHashSet(StringComparer.Ordinal);
         var expectedEntryNameSet = expectedEntryNames.ToHashSet(StringComparer.Ordinal);
@@ -196,10 +265,10 @@ public sealed class BackupService : IBackupService
             throw new InvalidDataException("Проверка ZIP не прошла: состав файлов не совпадает с ожидаемым.");
         }
 
+        var buffer = new byte[81920];
         foreach (var entry in archive.Entries)
         {
             using var stream = entry.Open();
-            var buffer = new byte[81920];
             long bytesRead = 0;
             int read;
             while ((read = stream.Read(buffer, 0, buffer.Length)) != 0)
@@ -282,10 +351,10 @@ public sealed class BackupService : IBackupService
         return $"{size:0.#} {units[unit]}";
     }
 
-    private static void AddFileToArchive(ZipArchive archive, string saveFolder, string filePath)
+    private static void AddFileToArchive(ZipArchive archive, string saveFolder, string filePath, CompressionLevel level)
     {
         var entryName = GetArchiveEntryName(saveFolder, filePath);
-        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+        var entry = archive.CreateEntry(entryName, level);
 
         // Открываем с общим доступом на чтение: игра может держать файл открытым.
         using var source = new FileStream(

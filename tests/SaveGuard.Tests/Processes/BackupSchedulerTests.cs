@@ -171,6 +171,17 @@ public sealed class BackupSchedulerTests : IDisposable
     /// <summary>Фейковый движок бэкапов: считает вызовы, не пишет на диск.</summary>
     private sealed class FakeBackupService : IBackupService
     {
+        public string Compression { private get; set; } = "Optimal";
+
+        public BackupEntry? CreateIfChanged(GameProfile game, string? baseline, out string signature)
+        {
+            signature = SaveGuard.Infrastructure.Archiving.SaveFileCollector.ComputeSignature(game);
+            return signature == baseline ? null : CreateBackup(game, BackupReason.Auto);
+        }
+
+        public BackupEntry? CreateSafetyBackup(GameProfile game, IReadOnlyList<string> replacementPaths)
+            => throw new NotSupportedException();
+
         public int CreatedCount { get; private set; }
 
         /// <summary>Первый вызов бросает исключение проверки, последующие успешны.</summary>
@@ -205,7 +216,7 @@ public sealed class BackupSchedulerTests : IDisposable
         {
         }
 
-        public IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game) =>
+        public IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game, CancellationToken token = default) =>
             Array.Empty<SaveFileInfo>();
     }
 }

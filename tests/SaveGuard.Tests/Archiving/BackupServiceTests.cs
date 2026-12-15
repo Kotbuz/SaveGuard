@@ -261,6 +261,79 @@ public sealed class BackupServiceTests : IDisposable
         return buffer;
     }
 
+    [Fact]
+    public void FailedQuickBackupKeepsLastArchive()
+    {
+        var game = NewGame();
+        var path = Path.Combine(_savesFolder, "slot.sav");
+        File.WriteAllText(path, "original");
+        var entry = _service.CreateQuickBackup(game);
+        var original = File.ReadAllBytes(entry.ArchivePath);
+        using var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Action save = () => _service.CreateQuickBackup(game);
+        save.Should().Throw<IOException>();
+        File.ReadAllBytes(entry.ArchivePath).Should().Equal(original);
+    }
+
+    [Fact]
+    public void PreviewHonorsCancellation()
+    {
+        Action scan = () => _service.GetBackupFilePreview(NewGame(), new CancellationToken(true));
+        scan.Should().Throw<OperationCanceledException>();
+    }
+
+    [Fact]
+    public void AutoDetectsRenameAndSkipsUnchangedFiles()
+    {
+        var game = NewGame();
+        var file = Path.Combine(_savesFolder, "first");
+        File.WriteAllText(file, "state");
+        _service.CreateIfChanged(game).Should().NotBeNull();
+        _service.CreateIfChanged(game).Should().BeNull();
+        File.Move(file, file + "2");
+        _service.CreateIfChanged(game).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ConcurrentManualBackupsProduceDistinctArchives()
+    {
+        var game = NewGame();
+        game.MaxBackups = 0;
+        File.WriteAllText(Path.Combine(_savesFolder, "save"), "data");
+        var entries = await Task.WhenAll(Enumerable.Range(0, 4)
+            .Select(_ => Task.Run(() => _service.CreateBackup(game, BackupReason.Manual))));
+        entries.Select(x => x.ArchivePath).Should().OnlyHaveUniqueItems();
+        foreach (var entry in entries)
+        {
+            using var zip = ZipFile.OpenRead(entry.ArchivePath);
+            zip.Entries.Should().ContainSingle();
+        }
+    }
+
+    [Fact]
+    public void SingleFileMustStayWithinSaveFolder()
+    {
+        var game = NewGame();
+        game.SelectionMode = SaveSelectionMode.SingleFile;
+        game.SingleFilePath = Path.Combine("..", "other.dat");
+        Action preview = () => _service.GetBackupFilePreview(game);
+        preview.Should().Throw<InvalidDataException>();
+    }
+
+    [Theory]
+    [InlineData("Optimal")]
+    [InlineData("Fastest")]
+    [InlineData("NoCompression")]
+    public void CompressionOptionsPreserveContent(string level)
+    {
+        _service.Compression = level;
+        File.WriteAllText(Path.Combine(_savesFolder, "slot"), "data");
+        var entry = _service.CreateBackup(NewGame(), BackupReason.Manual);
+        using var zip = ZipFile.OpenRead(entry.ArchivePath);
+        using var reader = new StreamReader(zip.GetEntry("slot")!.Open());
+        reader.ReadToEnd().Should().Be("data");
+    }
+
     private GameProfile NewGame() => new()
     {
         Name = "Test Game",

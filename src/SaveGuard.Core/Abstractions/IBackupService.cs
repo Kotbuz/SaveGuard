@@ -7,6 +7,11 @@ namespace SaveGuard.Core.Abstractions;
 /// </summary>
 public interface IBackupService
 {
+    string Compression { set; }
+    BackupEntry? CreateSafetyBackup(GameProfile game, IReadOnlyList<string> replacementPaths);
+    BackupEntry? CreateIfChanged(GameProfile game, string? baseline, out string signature);
+    BackupEntry? CreateIfChanged(GameProfile game) => CreateIfChanged(game, null, out _);
+
     /// <summary>
     /// Создаёт архив с сохранениями игры согласно её профилю.
     /// </summary>
@@ -36,5 +41,5 @@ public interface IBackupService
     /// (с учётом папки сохранений и фильтра). Используется для предпросмотра.
     /// </summary>
     /// <param name="game">Профиль игры.</param>
-    IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game);
+    IReadOnlyList<SaveFileInfo> GetBackupFilePreview(GameProfile game, CancellationToken token = default);
 }

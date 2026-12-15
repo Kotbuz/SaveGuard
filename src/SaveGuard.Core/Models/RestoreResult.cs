@@ -7,6 +7,7 @@ public sealed class RestoreResult
 {
     /// <summary>Успешно ли выполнено восстановление.</summary>
     public bool Success { get; init; }
+    public bool SafetyBackupFailed { get; init; }
 
     /// <summary>Сколько файлов восстановлено.</summary>
     public int RestoredFileCount { get; init; }

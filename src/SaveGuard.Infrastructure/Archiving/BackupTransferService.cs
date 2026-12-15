@@ -29,6 +29,11 @@ public sealed class BackupTransferService : IBackupTransferService
 
     public void Export(string packagePath, IReadOnlyCollection<GameProfile> games)
     {
+        lock (BackupService.ArchiveGate) ExportCore(packagePath, games);
+    }
+
+    private void ExportCore(string packagePath, IReadOnlyCollection<GameProfile> games)
+    {
         var tempPath = packagePath + ".tmp";
         try
         {
@@ -79,6 +84,8 @@ public sealed class BackupTransferService : IBackupTransferService
         using var archive = ZipFile.OpenRead(packagePath);
         var profilesEntry = archive.GetEntry(ProfilesEntryName)
             ?? throw new InvalidDataException("Пакет SaveGuard не содержит profiles.json.");
+        RestoreService.CheckLimits(archive);
+        if (profilesEntry.Length > 16 * 1024 * 1024) throw new InvalidDataException(ProfilesEntryName);
         using var profilesStream = profilesEntry.Open();
         var profiles = JsonSerializer.Deserialize<List<GameProfile>>(profilesStream, SerializerOptions)
             ?? throw new InvalidDataException("Список профилей в пакете пуст или повреждён.");
@@ -90,9 +97,16 @@ public sealed class BackupTransferService : IBackupTransferService
 
     public void ImportBackups(string packagePath, IReadOnlyDictionary<Guid, Guid> profileIdMap)
     {
+        lock (BackupService.ArchiveGate) ImportCore(packagePath, profileIdMap);
+    }
+
+    private void ImportCore(string packagePath, IReadOnlyDictionary<Guid, Guid> profileIdMap)
+    {
         using var archive = ZipFile.OpenRead(packagePath);
         var profilesEntry = archive.GetEntry(ProfilesEntryName)
             ?? throw new InvalidDataException("Пакет SaveGuard не содержит profiles.json.");
+        RestoreService.CheckLimits(archive);
+        if (profilesEntry.Length > 16 * 1024 * 1024) throw new InvalidDataException(ProfilesEntryName);
         using var profilesStream = profilesEntry.Open();
         var profiles = JsonSerializer.Deserialize<List<GameProfile>>(profilesStream, SerializerOptions)
             ?? throw new InvalidDataException("Список профилей в пакете пуст или повреждён.");
@@ -157,7 +171,10 @@ public sealed class BackupTransferService : IBackupTransferService
 
     private static void ValidateProfiles(IReadOnlyCollection<GameProfile> profiles)
     {
-        if (profiles.Any(game => game.Id == Guid.Empty || string.IsNullOrWhiteSpace(game.Name)) ||
+        if (profiles.Any(game => game.Id == Guid.Empty || string.IsNullOrWhiteSpace(game.Name) ||
+                (!string.IsNullOrWhiteSpace(game.SingleFilePath) &&
+                    (Path.IsPathRooted(game.SingleFilePath) || game.SingleFilePath.Contains(':') ||
+                     game.SingleFilePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains("..")))) ||
             profiles.Select(game => game.Id).Distinct().Count() != profiles.Count)
         {
             throw new InvalidDataException("В пакете указаны некорректные или повторяющиеся профили.");

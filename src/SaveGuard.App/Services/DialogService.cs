@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
+using Microsoft.Extensions.Logging;
 using SaveGuard.App.ViewModels;
 using SaveGuard.App.Views;
 
@@ -9,7 +10,7 @@ namespace SaveGuard.App.Services;
 /// <summary>
 /// Реализация диалогов на основе WPF.
 /// </summary>
-public sealed class DialogService : IDialogService
+public sealed class DialogService(ILogger<DialogService> logger) : IDialogService
 {
     public string? PickFolder(string title, string? initialFolder = null)
     {
@@ -56,13 +57,31 @@ public sealed class DialogService : IDialogService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    private GameEditorWindow? _preparedEditor;
+    private bool _editorOpened;
+
+    // Prepare the XAML once while idle, without a profile or filesystem access.
+    public void PrepareGameEditor()
+    {
+        if (_editorOpened || _preparedEditor != null ||
+            Application.Current.MainWindow is not { IsVisible: true } owner) return;
+
+        _preparedEditor = new GameEditorWindow { Owner = owner };
+        owner.Closed += (_, _) => _preparedEditor = null;
+    }
+
     public bool EditGame(GameEditorViewModel viewModel)
     {
-        var window = new GameEditorWindow
-        {
-            DataContext = viewModel,
-            Owner = Application.Current.MainWindow,
-        };
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        _editorOpened = true;
+        var window = _preparedEditor ?? new GameEditorWindow { Owner = Application.Current.MainWindow };
+        _preparedEditor = null;
+        window.DataContext = viewModel;
+
+        var creationMs = timer.ElapsedMilliseconds;
+        window.ContentRendered += (_, _) => logger.LogInformation(
+            "Game editor created in {CreationMs} ms, first render at {TotalMs} ms",
+            creationMs, timer.ElapsedMilliseconds);
 
         viewModel.CloseRequested += (_, result) =>
         {

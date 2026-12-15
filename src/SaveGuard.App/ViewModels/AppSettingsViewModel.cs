@@ -72,6 +72,8 @@ public sealed partial class AppSettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCapturingHotkey;
 
+    [ObservableProperty] private string _compression;
+
     public AppSettingsViewModel(
         AppSettings settings,
         IStartupService startupService,
@@ -103,6 +105,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         _quickBackupHotkey = settings.QuickBackupHotkey ?? string.Empty;
         _checkUpdatesOnStartup = settings.CheckUpdatesOnStartup;
         _theme = settings.Theme;
+        _compression = settings.Compression;
         _language = settings.Language;
 
         // Текущее состояние автозапуска берём из реестра (источник истины).

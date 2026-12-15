@@ -47,6 +47,14 @@
                                         Tag="Dark"/>
                             </ComboBox>
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="{loc:Loc Compression}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox Width="180" SelectedValue="{Binding Compression}" SelectedValuePath="Tag">
+                                <ComboBoxItem Content="{loc:Loc NormalZip}" Tag="Optimal"/>
+                                <ComboBoxItem Content="{loc:Loc FastZip}" Tag="Fastest"/>
+                                <ComboBoxItem Content="{loc:Loc NoZip}" Tag="NoCompression"/>
+                            </ComboBox>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{loc:Loc LanguageLabel}"
                                     VerticalAlignment="Center"

@@ -21,7 +21,12 @@ public sealed class RestoreService : IRestoreService
         _logger = logger;
     }
 
-    public RestoreResult Restore(GameProfile game, BackupEntry entry, bool createSafetyBackup = true)
+    public RestoreResult Restore(GameProfile game, BackupEntry entry, bool createSafetyBackup = true, bool replaceFolder = false)
+    {
+        lock (BackupService.ArchiveGate) return RestoreCore(game, entry, createSafetyBackup, replaceFolder);
+    }
+
+    private RestoreResult RestoreCore(GameProfile game, BackupEntry entry, bool createSafetyBackup, bool replaceFolder)
     {
         if (!File.Exists(entry.ArchivePath))
         {
@@ -45,35 +50,40 @@ public sealed class RestoreService : IRestoreService
 
         try
         {
-            // 1. Страховочный бэкап текущего состояния (чтобы можно было откатиться).
-            if (createSafetyBackup && Directory.Exists(game.SaveFolder))
-            {
-                try
-                {
-                    safetyBackup = _backupService.CreateBackup(game, BackupReason.PreRestore);
-                    _logger.LogInformation(
-                        "Создан страховочный бэкап перед восстановлением: {File}",
-                        Path.GetFileName(safetyBackup.ArchivePath));
-                }
-                catch (InvalidOperationException)
-                {
-                    // Нет файлов для страховки — продолжаем без него.
-                    _logger.LogWarning("Страховочный бэкап не создан: нет файлов сохранений.");
-                }
-            }
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.SaveFolder));
+            if (Directory.GetParent(root) is null ||
+                (replaceFolder && (game.SelectionMode != SaveSelectionMode.WholeFolder ||
+                    Path.GetFullPath(entry.ArchivePath).StartsWith(root + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase))))
+                throw new InvalidOperationException(root);
 
-            // 2. Распаковываем архив во временную папку.
-            var tempDir = Path.Combine(
-                Path.GetTempPath(), "SaveGuardRestore", Guid.NewGuid().ToString("N"));
+            EnsureNoLinks(root);
+            var tempDir = Path.Combine(Path.GetDirectoryName(root)!, ".sg-stage-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
-
             try
             {
-                var restored = ExtractToTemp(entry.ArchivePath, tempDir);
+                var copied = ExtractToTemp(entry.ArchivePath, tempDir);
+                if (copied == 0) throw new InvalidDataException("Пустой архив.");
+                if (createSafetyBackup && Directory.Exists(root))
+                {
+                    try
+                    {
+                        var targets = Directory.EnumerateFiles(tempDir, "*", SearchOption.AllDirectories)
+                            .Select(file => Path.Combine(root, Path.GetRelativePath(tempDir, file))).ToArray();
+                        foreach (var target in targets) EnsureNoLinks(Path.GetDirectoryName(target)!);
+                        safetyBackup = _backupService.CreateSafetyBackup(game, targets);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Safety backup failed");
+                        return new RestoreResult { SafetyBackupFailed = true, Message = ex.Message };
+                    }
+                }
 
-                // 3. Переносим файлы на место, перезаписывая существующие.
-                Directory.CreateDirectory(game.SaveFolder);
-                var copied = CopyIntoPlace(tempDir, game.SaveFolder);
+                if (replaceFolder)
+                    ReplaceFolder(tempDir, root);
+                else
+                    CopyIntoPlace(tempDir, root);
 
                 _logger.LogInformation(
                     "Восстановление завершено для {Game}: {Count} файлов",
@@ -96,7 +106,7 @@ public sealed class RestoreService : IRestoreService
         }
         catch (Exception ex)
         {
-            var locked = ex is IOException or UnauthorizedAccessException;
+            var locked = ex is IOException && (ex.HResult & 0xffff) is 32 or 33;
 
             _logger.LogError(ex, "Ошибка восстановления для {Game}", game.Name);
             return new RestoreResult
@@ -114,6 +124,10 @@ public sealed class RestoreService : IRestoreService
     private static int ExtractToTemp(string archivePath, string tempDir)
     {
         using var archive = ZipFile.OpenRead(archivePath);
+        CheckLimits(archive);
+        var drive = Path.GetPathRoot(tempDir);
+        if (drive is { Length: 3 } && new DriveInfo(drive).AvailableFreeSpace < archive.Entries.Sum(e => e.Length))
+            throw new InvalidOperationException("Недостаточно места для распаковки архива.");
         var count = 0;
 
         foreach (var entry in archive.Entries)
@@ -126,40 +140,99 @@ public sealed class RestoreService : IRestoreService
 
             // Защита от path traversal: нормализуем и проверяем, что путь внутри tempDir.
             var destinationPath = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
-            if (!destinationPath.StartsWith(Path.GetFullPath(tempDir), StringComparison.OrdinalIgnoreCase))
+            if (entry.FullName.Contains(':') || !destinationPath.StartsWith(Path.GetFullPath(tempDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
                     $"Архив содержит недопустимый путь: {entry.FullName}");
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-            entry.ExtractToFile(destinationPath, overwrite: true);
+            entry.ExtractToFile(destinationPath, overwrite: false);
             count++;
         }
 
         return count;
     }
 
-    private static int CopyIntoPlace(string tempDir, string saveFolder)
+    internal static void CheckLimits(ZipArchive archive)
     {
-        var files = Directory.EnumerateFiles(tempDir, "*", SearchOption.AllDirectories);
-        var copied = 0;
+        if (archive.Entries.Count > 250_000 || archive.Entries.Sum(e => e.Length) > 64L * 1024 * 1024 * 1024)
+            throw new InvalidDataException("Превышен допустимый размер архива.");
+    }
 
-        foreach (var file in files)
+    private static void EnsureNoLinks(string path)
+    {
+        for (var item = new DirectoryInfo(path); item != null; item = item.Parent)
         {
-            var relative = Path.GetRelativePath(tempDir, file);
-            var destination = Path.Combine(saveFolder, relative);
+            if (item.Exists && item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException(item.FullName);
+        }
+    }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-
-            // Копируем во временный файл рядом и атомарно заменяем целевой.
-            var tempDestination = destination + ".sgtmp";
-            File.Copy(file, tempDestination, overwrite: true);
-            File.Move(tempDestination, destination, overwrite: true);
-            copied++;
+    private static void ReplaceFolder(string stage, string root)
+    {
+        var old = stage + ".original";
+        var existed = Directory.Exists(root);
+        if (existed) Directory.Move(root, old);
+        try
+        {
+            Directory.Move(stage, root);
+        }
+        catch
+        {
+            if (existed) Directory.Move(old, root);
+            throw;
         }
 
-        return copied;
+        if (existed) TryDeleteDirectory(old);
+    }
+
+    private static void CopyIntoPlace(string stage, string root)
+    {
+        var undo = new Stack<(string Target, string? Original)>();
+        var rollback = stage + ".rollback";
+        Directory.CreateDirectory(rollback);
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            {
+                var target = Path.Combine(root, Path.GetRelativePath(stage, file));
+                var parent = Path.GetDirectoryName(target)!;
+                EnsureNoLinks(parent);
+                Directory.CreateDirectory(parent);
+                if (File.Exists(target))
+                {
+                    var original = Path.Combine(rollback, Guid.NewGuid().ToString("N"));
+                    File.Replace(file, target, original);
+                    undo.Push((target, original));
+                }
+                else
+                {
+                    File.Move(file, target);
+                    undo.Push((target, null));
+                }
+            }
+        }
+        catch (Exception failure)
+        {
+            var errors = new List<Exception>();
+            foreach (var (target, original) in undo)
+            {
+                try
+                {
+                    if (original == null) File.Delete(target);
+                    else File.Move(original, target, overwrite: true);
+                }
+                catch (Exception ex) { errors.Add(ex); }
+            }
+
+            if (errors.Count > 0)
+                throw new AggregateException($"Не удалось завершить откат. Файлы: {rollback}", errors.Prepend(failure));
+            TryDeleteDirectory(rollback);
+            throw;
+        }
+
+        TryDeleteDirectory(rollback);
     }
 
     private static void TryDeleteDirectory(string path)

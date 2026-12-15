@@ -12,28 +12,22 @@ internal static class SaveFileCollector
     /// Возвращает подробную информацию о файлах, попадающих в бэкап
     /// (с учётом фильтра). Для предпросмотра в интерфейсе.
     /// </summary>
-    public static IReadOnlyList<SaveFileInfo> DescribeFiles(GameProfile game)
+    public static IReadOnlyList<SaveFileInfo> DescribeFiles(GameProfile game, CancellationToken token = default)
     {
-        var files = CollectFiles(game);
+        var files = CollectFiles(game, token);
         var result = new List<SaveFileInfo>(files.Count);
 
         foreach (var file in files)
         {
-            try
+            token.ThrowIfCancellationRequested();
+            var info = new FileInfo(file);
+            result.Add(new SaveFileInfo
             {
-                var info = new FileInfo(file);
-                result.Add(new SaveFileInfo
-                {
-                    FullPath = file,
-                    RelativePath = Path.GetRelativePath(game.SaveFolder, file),
-                    SizeBytes = info.Length,
-                    LastWriteUtc = info.LastWriteTimeUtc,
-                });
-            }
-            catch (Exception)
-            {
-                // Файл мог исчезнуть между перечислением и чтением — пропускаем.
-            }
+                FullPath = file,
+                RelativePath = Path.GetRelativePath(game.SaveFolder, file),
+                SizeBytes = info.Length,
+                LastWriteUtc = info.LastWriteTimeUtc,
+            });
         }
 
         return result
@@ -45,27 +39,30 @@ internal static class SaveFileCollector
     /// Возвращает список файлов, которые нужно включить в бэкап,
     /// с учётом <see cref="GameProfile.SelectionMode"/>.
     /// </summary>
-    public static IReadOnlyList<string> CollectFiles(GameProfile game)
+    public static IReadOnlyList<string> CollectFiles(GameProfile game, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         var saveFolder = game.SaveFolder;
 
-        if (string.IsNullOrWhiteSpace(saveFolder) || !Directory.Exists(saveFolder))
+        if (string.IsNullOrWhiteSpace(saveFolder))
         {
             return Array.Empty<string>();
         }
 
         try
         {
+            if (File.GetAttributes(saveFolder).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException(saveFolder);
             return game.SelectionMode switch
             {
                 SaveSelectionMode.Filter => CollectByFilter(
-                    saveFolder, game.FileFilter, game.FileExcludeFilter),
+                    saveFolder, game.FileFilter, game.FileExcludeFilter, token),
                 SaveSelectionMode.SingleFile => CollectSingleFile(saveFolder, game.SingleFilePath),
-                SaveSelectionMode.LatestFile => CollectLatestFile(saveFolder),
-                _ => Directory.EnumerateFiles(saveFolder, "*", SearchOption.AllDirectories).ToList(),
+                SaveSelectionMode.LatestFile => CollectLatestFile(saveFolder, token),
+                _ => Enumerate(saveFolder, token).ToList(),
             };
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException && !Directory.Exists(saveFolder))
         {
             return Array.Empty<string>();
         }
@@ -74,7 +71,7 @@ internal static class SaveFileCollector
     private static IReadOnlyList<string> CollectByFilter(
         string saveFolder,
         string? includeFilter,
-        string? excludeFilter)
+        string? excludeFilter, CancellationToken token)
     {
         var includes = SplitPatterns(includeFilter);
         if (includes.Length == 0)
@@ -83,7 +80,7 @@ internal static class SaveFileCollector
         }
 
         var excludes = SplitPatterns(excludeFilter);
-        return Directory.EnumerateFiles(saveFolder, "*", SearchOption.AllDirectories)
+        return Enumerate(saveFolder, token)
             .Where(file =>
             {
                 var name = Path.GetFileName(file);
@@ -105,14 +102,31 @@ internal static class SaveFileCollector
             return Array.Empty<string>();
         }
 
-        var fullPath = Path.Combine(saveFolder, relativePath);
-        return File.Exists(fullPath) ? new[] { fullPath } : Array.Empty<string>();
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(saveFolder));
+        var fullPath = Path.GetFullPath(relativePath, root);
+        if (Path.IsPathRooted(relativePath) || relativePath.Contains(':') ||
+            !fullPath.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException(relativePath);
+        }
+        try
+        {
+            for (var item = fullPath; item != null; item = Path.GetDirectoryName(item))
+            {
+                if (File.GetAttributes(item).HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidDataException(item);
+                if (string.Equals(item, root, StringComparison.OrdinalIgnoreCase)) break;
+            }
+            return new[] { fullPath };
+        }
+        catch (FileNotFoundException) { return Array.Empty<string>(); }
+        catch (DirectoryNotFoundException) { return Array.Empty<string>(); }
     }
 
-    private static IReadOnlyList<string> CollectLatestFile(string saveFolder)
+    private static IReadOnlyList<string> CollectLatestFile(string saveFolder, CancellationToken token)
     {
-        var latest = Directory
-            .EnumerateFiles(saveFolder, "*", SearchOption.AllDirectories)
+        var latest = Enumerate(saveFolder, token)
             .Select(path => new FileInfo(path))
             .OrderByDescending(info => info.LastWriteTimeUtc)
             .FirstOrDefault();
@@ -120,39 +134,41 @@ internal static class SaveFileCollector
         return latest is null ? Array.Empty<string>() : new[] { latest.FullName };
     }
 
-    /// <summary>
-    /// Вычисляет «сигнатуру изменений» набора файлов: количество, суммарный размер
-    /// и максимальное время последней записи. Используется планировщиком, чтобы
-    /// не создавать бэкап, если данные не менялись.
-    /// </summary>
+    private static IEnumerable<string> Enumerate(string folder, CancellationToken token)
+    {
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(folder));
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var item in directory.EnumerateFileSystemInfos())
+            {
+                token.ThrowIfCancellationRequested();
+                if (item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new InvalidDataException(item.FullName);
+                if (item is DirectoryInfo subdirectory) pending.Push(subdirectory);
+                else yield return item.FullName;
+            }
+        }
+    }
+
     public static string ComputeSignature(GameProfile game)
     {
-        var files = CollectFiles(game);
-        if (files.Count == 0)
+        return ComputeSignature(game, CollectFiles(game));
+    }
+
+    public static string ComputeSignature(GameProfile game, IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return "empty";
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        foreach (var file in files.Order(StringComparer.Ordinal))
         {
-            return "empty";
+            var info = new FileInfo(file);
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(game.SaveFolder, file)));
+            hash.AppendData(BitConverter.GetBytes(info.Length));
+            hash.AppendData(BitConverter.GetBytes(info.LastWriteTimeUtc.Ticks));
         }
 
-        long totalSize = 0;
-        var maxWriteUtc = DateTime.MinValue;
-
-        foreach (var file in files)
-        {
-            try
-            {
-                var info = new FileInfo(file);
-                totalSize += info.Length;
-                if (info.LastWriteTimeUtc > maxWriteUtc)
-                {
-                    maxWriteUtc = info.LastWriteTimeUtc;
-                }
-            }
-            catch (Exception)
-            {
-                // Файл мог исчезнуть между перечислением и чтением — пропускаем.
-            }
-        }
-
-        return $"{files.Count}:{totalSize}:{maxWriteUtc.Ticks}";
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 }

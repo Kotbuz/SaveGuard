@@ -80,7 +80,23 @@ public sealed class BackupScheduler : IBackupScheduler, IDisposable
 
             // Сразу запоминаем текущую сигнатуру, чтобы не делать бэкап при старте,
             // если игра ещё ничего не сохранила.
-            _lastSignature = SaveFileCollector.ComputeSignature(game);
+            _lastSignature = null;
+            var session = _retryCts;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var initial = SaveFileCollector.ComputeSignature(game);
+                    lock (_sync)
+                    {
+                        if (_retryCts == session) _lastSignature ??= initial;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Initial scan failed");
+                }
+            });
 
             _timer = new Timer(OnTick, null, interval, interval);
             _logger.LogInformation(
@@ -117,7 +133,16 @@ public sealed class BackupScheduler : IBackupScheduler, IDisposable
         }
     }
 
+    private int _busy;
+
     private void OnTick(object? state)
+    {
+        if (Interlocked.Exchange(ref _busy, 1) != 0) return;
+        try { Tick(); }
+        finally { Volatile.Write(ref _busy, 0); }
+    }
+
+    private void Tick()
     {
         GameProfile? game;
         string? lastSignature;
@@ -135,25 +160,17 @@ public sealed class BackupScheduler : IBackupScheduler, IDisposable
 
         try
         {
-            var signature = SaveFileCollector.ComputeSignature(game);
-
-            if (signature == lastSignature)
-            {
-                _logger.LogDebug("Сохранения игры {Game} не изменились — бэкап пропущен", game.Name);
-                BackupSkipped?.Invoke(this, game);
-                return;
-            }
-
-            var entry = _backupService.CreateBackup(game, BackupReason.Auto);
+            var entry = _backupService.CreateIfChanged(game, lastSignature, out var signature);
 
             lock (_sync)
             {
-                _lastSignature = signature;
+                if (_game == game) _lastSignature = signature;
             }
 
-            BackupCreated?.Invoke(this, entry);
+            if (entry != null) BackupCreated?.Invoke(this, entry);
+            else BackupSkipped?.Invoke(this, game);
         }
-        catch (BackupValidationException ex)
+        catch (Exception ex) when (ex is BackupValidationException or IOException or UnauthorizedAccessException)
         {
             // Бэкап отклонён проверкой корректности — сообщаем и планируем повторы.
             _logger.LogWarning(ex, "Автобэкап отклонён для {Game}", game.Name);
@@ -217,19 +234,18 @@ public sealed class BackupScheduler : IBackupScheduler, IDisposable
 
                 try
                 {
-                    var entry = _backupService.CreateBackup(game, BackupReason.Auto);
-
+                    var entry = _backupService.CreateIfChanged(game, null, out var signature);
                     lock (_sync)
                     {
-                        _lastSignature = SaveFileCollector.ComputeSignature(game);
+                        if (_game == game) _lastSignature = signature;
                     }
 
                     _logger.LogInformation(
                         "Повторная попытка {Attempt} успешна для {Game}", attempt, game.Name);
-                    BackupCreated?.Invoke(this, entry);
+                    if (entry != null) BackupCreated?.Invoke(this, entry);
                     return;
                 }
-                catch (BackupValidationException ex)
+                catch (Exception ex) when (ex is BackupValidationException or IOException or UnauthorizedAccessException)
                 {
                     _logger.LogWarning(
                         "Повторная попытка {Attempt} отклонена для {Game}: {Message}",

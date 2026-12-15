@@ -5,6 +5,10 @@ namespace SaveGuard.Core.Models;
 /// </summary>
 public sealed class AppSettings
 {
+    public WindowPlacement? MainWindow { get; set; }
+
+    public string Compression { get; set; } = "Optimal";
+
     /// <summary>Версия схемы конфигурации (для миграций).</summary>
     public int SchemaVersion { get; set; } = 1;
 
@@ -71,3 +75,5 @@ public sealed class AppSettings
     /// <summary>Список профилей игр.</summary>
     public List<GameProfile> Games { get; set; } = new();
 }
+
+public sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximized);

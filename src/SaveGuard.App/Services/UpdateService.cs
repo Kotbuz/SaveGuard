@@ -29,7 +29,7 @@ public sealed class UpdateService : IUpdateService
             try
             {
                 return _manager?.CurrentVersion?.ToString()
-                    ?? typeof(UpdateService).Assembly.GetName().Version?.ToString()
+                    ?? typeof(UpdateService).Assembly.GetName().Version?.ToString(3)
                     ?? "0.0.0";
             }
             catch

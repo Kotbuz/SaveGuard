@@ -89,8 +89,14 @@
                                   IsEditable="True"
                                   Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}"
                                   Margin="0,0,8,0" />
-                        <Button Grid.Row="1" Grid.Column="2" Content="{loc:Loc Browse}"
-                                Command="{Binding BrowseExecutableCommand}" Padding="8,2" />
+                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                            <Button Content="↻" ToolTip="{loc:Loc RefreshExe}" Margin="0,0,4,0"
+                                    Command="{Binding RefreshExecutableCandidatesCommand}" Padding="8,2"/>
+                            <Button Content="{loc:Loc Browse}" Command="{Binding BrowseExecutableCommand}" Padding="8,2"/>
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
+                                   MaxWidth="230" TextTrimming="CharacterEllipsis" Text="{Binding ExeStatus}"
+                                   ToolTip="{Binding ExeStatus}" Margin="0,8,0,0"/>
 
                         <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
                                   Content="{loc:Loc LaunchViaSteam}"
@@ -178,7 +184,7 @@
 
                         <!-- Предпросмотр -->
                         <StackPanel Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0">
-                            <TextBlock Text="{Binding PreviewSummary}" Foreground="{DynamicResource Success}"
+                            <TextBlock Text="{Binding PreviewSummary}" TextWrapping="Wrap" Foreground="{DynamicResource Success}"
                                        FontWeight="SemiBold" />
                             <TextBlock Text="{loc:Loc LargeWarning}"
                                        Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,4,0,0"
@@ -188,19 +194,38 @@
                 </GroupBox>
 
                 <GroupBox Header="{loc:Loc GroupFilesInBackup}" Padding="8" Margin="0,0,0,12">
-                    <DataGrid ItemsSource="{Binding PreviewFiles}"
-                              AutoGenerateColumns="False" IsReadOnly="True"
-                              HeadersVisibility="Column" CanUserAddRows="False"
-                              Height="150" GridLinesVisibility="Horizontal">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{loc:Loc ColFile}" Width="*"
-                                                Binding="{Binding RelativePath}" />
-                            <DataGridTextColumn Header="{loc:Loc ColSize}" Width="90"
-                                                Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
-                            <DataGridTextColumn Header="{loc:Loc ColModified}" Width="150"
-                                                Binding="{Binding LastWriteUtc, Converter={x:Static svc:UtcToLocalDateTimeConverter.Instance}, StringFormat=dd.MM.yyyy HH:mm}" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <StackPanel>
+                        <Button HorizontalAlignment="Left" Content="{loc:Loc Refresh}"
+                                Command="{Binding RefreshPreviewCommand}" Padding="8,2" />
+                        <ContentControl HorizontalContentAlignment="Stretch" Content="{Binding PreviewFiles}">
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PreviewFiles.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate>
+                                    <DataGrid ItemsSource="{Binding}"
+                                              AutoGenerateColumns="False" IsReadOnly="True"
+                                              HeadersVisibility="Column" CanUserAddRows="False"
+                                              Height="150" GridLinesVisibility="Horizontal">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="{loc:Loc ColFile}" Width="*"
+                                                                Binding="{Binding RelativePath}" />
+                                            <DataGridTextColumn Header="{loc:Loc ColSize}" Width="90"
+                                                                Binding="{Binding SizeBytes, Converter={x:Static vm:SizeConverter.Instance}}" />
+                                            <DataGridTextColumn Header="{loc:Loc ColModified}" Width="150"
+                                                                Binding="{Binding LastWriteUtc, Converter={x:Static svc:UtcToLocalDateTimeConverter.Instance}, StringFormat=dd.MM.yyyy HH:mm}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </StackPanel>
                 </GroupBox>
 
                 <GroupBox Header="{loc:Loc GroupSchedule}" Padding="8">

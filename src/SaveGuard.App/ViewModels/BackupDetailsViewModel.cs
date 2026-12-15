@@ -60,13 +60,13 @@ public sealed partial class BackupDetailsViewModel : ObservableObject
         _logger = logger;
     }
 
-    public void ShowContents(BackupEntry backup)
+    public async Task ShowContentsAsync(BackupEntry backup)
     {
         IsComparison = false;
         Title = _localization.Format("BackupContentsTitle", Path.GetFileName(backup.ArchivePath));
         Files.Clear();
 
-        foreach (var file in _inspector.GetFiles(backup))
+        foreach (var file in await Task.Run(() => _inspector.GetFiles(backup)))
         {
             Files.Add(new BackupDetailRow
             {
@@ -90,11 +90,11 @@ public sealed partial class BackupDetailsViewModel : ObservableObject
 
         PreviousBackup = Backups.FirstOrDefault(item => item.Entry.Id == selected.Id);
         CurrentBackup = Backups.FirstOrDefault(item => item.Entry.Id != selected.Id);
-        Compare();
+        CompareCommand.Execute(null);
     }
 
     [RelayCommand]
-    private void Compare()
+    private async Task Compare()
     {
         Files.Clear();
         if (PreviousBackup is null || CurrentBackup is null)
@@ -105,7 +105,10 @@ public sealed partial class BackupDetailsViewModel : ObservableObject
 
         try
         {
-            var changes = _inspector.Compare(PreviousBackup.Entry, CurrentBackup.Entry);
+            var previous = PreviousBackup.Entry;
+            var current = CurrentBackup.Entry;
+            var changes = await Task.Run(() => _inspector.Compare(previous, current));
+            if (previous != PreviousBackup?.Entry || current != CurrentBackup?.Entry) return;
             foreach (var change in changes)
             {
                 Files.Add(new BackupDetailRow
