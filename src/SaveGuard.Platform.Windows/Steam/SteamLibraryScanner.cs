@@ -1,5 +1,4 @@
 using SaveGuard.Infrastructure.Steam;
-using System.Text;
 using Microsoft.Win32;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
@@ -14,11 +13,6 @@ public sealed class SteamLibraryScanner : ISteamLibraryScanner
     private const string SteamRegistryKey = @"SOFTWARE\Valve\Steam";
     private const string SteamRegistryKeyWow64 = @"SOFTWARE\WOW6432Node\Valve\Steam";
     private const string SteamExecutableName = "steam.exe";
-    private const string LibraryFoldersFile = "libraryfolders.vdf";
-    private const string SteamAppsFolder = "steamapps";
-    private const string AppManifestPrefix = "appmanifest_";
-    private const string AppManifestExtension = ".acf";
-
     public bool IsSteamInstalled() => FindSteamRoot() is not null;
 
     public IReadOnlyList<SteamGame> ScanInstalledGames()
@@ -118,121 +112,9 @@ public sealed class SteamLibraryScanner : ISteamLibraryScanner
         }
     }
 
-    /// <summary>
-    /// Читает список библиотек Steam из libraryfolders.vdf, включая корневую.
-    /// </summary>
-    internal static IReadOnlyList<string> FindLibraryFolders(string steamRoot)
-    {
-        var libraries = new List<string> { steamRoot };
+    internal static IReadOnlyList<string> FindLibraryFolders(string steamRoot) =>
+        SteamLibraryReader.FindLibraryFolders(steamRoot);
 
-        var libraryFoldersPath = Path.Combine(steamRoot, SteamAppsFolder, LibraryFoldersFile);
-        if (!File.Exists(libraryFoldersPath))
-        {
-            return libraries;
-        }
-
-        try
-        {
-            var text = File.ReadAllText(libraryFoldersPath, Encoding.UTF8);
-            var root = ValveKeyValuesParser.Parse(text);
-            var libraryFolders = root.GetChild("libraryfolders");
-            if (libraryFolders is null)
-            {
-                return libraries;
-            }
-
-            foreach (var child in libraryFolders.Children.Values)
-            {
-                // Каждая библиотека — объект с полем "path".
-                var path = child.GetValue("path");
-                if (!string.IsNullOrWhiteSpace(path) && !libraries.Contains(path, StringComparer.OrdinalIgnoreCase))
-                {
-                    libraries.Add(path);
-                }
-            }
-        }
-        catch (Exception)
-        {
-            // Повреждённый VDF — используем только корневую библиотеку.
-        }
-
-        return libraries;
-    }
-
-    /// <summary>
-    /// Читает игры (appmanifest_*.acf) из папки steamapps одной библиотеки.
-    /// </summary>
-    internal static IReadOnlyList<SteamGame> ReadGamesFromLibrary(string libraryFolder)
-    {
-        var games = new List<SteamGame>();
-        var steamApps = Path.Combine(libraryFolder, SteamAppsFolder);
-
-        if (!Directory.Exists(steamApps))
-        {
-            return games;
-        }
-
-        IEnumerable<string> manifestFiles;
-        try
-        {
-            manifestFiles = Directory.EnumerateFiles(steamApps, AppManifestPrefix + "*" + AppManifestExtension);
-        }
-        catch (Exception)
-        {
-            return games;
-        }
-
-        foreach (var manifest in manifestFiles)
-        {
-            var game = ReadGameFromManifest(manifest);
-            if (game is not null)
-            {
-                games.Add(game);
-            }
-        }
-
-        return games;
-    }
-
-    private static SteamGame? ReadGameFromManifest(string manifestPath)
-    {
-        try
-        {
-            var text = File.ReadAllText(manifestPath, Encoding.UTF8);
-            var root = ValveKeyValuesParser.Parse(text);
-            var appState = root.GetChild("AppState");
-            if (appState is null)
-            {
-                return null;
-            }
-
-            var appId = appState.GetValue("appid");
-            var name = appState.GetValue("name");
-            var installDir = appState.GetValue("installdir");
-
-            if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(installDir))
-            {
-                return null;
-            }
-
-            var libraryFolder = Path.GetDirectoryName(Path.GetDirectoryName(manifestPath));
-            if (libraryFolder is null)
-            {
-                return null;
-            }
-
-            var installFolder = Path.Combine(libraryFolder, SteamAppsFolder, "common", installDir);
-
-            return new SteamGame
-            {
-                AppId = appId,
-                Name = string.IsNullOrWhiteSpace(name) ? installDir : name,
-                InstallFolder = installFolder,
-            };
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
+    internal static IReadOnlyList<SteamGame> ReadGamesFromLibrary(string libraryFolder) =>
+        SteamLibraryReader.ReadGamesFromLibrary(libraryFolder);
 }

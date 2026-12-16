@@ -168,7 +168,7 @@ public sealed class BackupTransferService : IBackupTransferService
     {
         if (profiles.Any(game => game.Id == Guid.Empty || string.IsNullOrWhiteSpace(game.Name) ||
                 (!string.IsNullOrWhiteSpace(game.SingleFilePath) &&
-                    (Path.IsPathRooted(game.SingleFilePath) || game.SingleFilePath.Contains(':') ||
+                    (Path.IsPathRooted(game.SingleFilePath) || (OperatingSystem.IsWindows() && game.SingleFilePath.Contains(':')) ||
                      game.SingleFilePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains("..")))) ||
             profiles.Select(game => game.Id).Distinct().Count() != profiles.Count)
         {

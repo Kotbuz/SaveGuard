@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using SaveGuard.Core.Models;
 using System.IO.Enumeration;
 
@@ -84,8 +85,8 @@ internal static class SaveFileCollector
             .Where(file =>
             {
                 var name = Path.GetFileName(file);
-                return includes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true)) &&
-                       !excludes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true));
+                return includes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: OperatingSystem.IsWindows())) &&
+                       !excludes.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: OperatingSystem.IsWindows()));
             })
             .ToList();
     }
@@ -104,9 +105,9 @@ internal static class SaveFileCollector
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(saveFolder));
         var fullPath = Path.GetFullPath(relativePath, root);
-        if (Path.IsPathRooted(relativePath) || relativePath.Contains(':') ||
+        if (Path.IsPathRooted(relativePath) || (OperatingSystem.IsWindows() && relativePath.Contains(':')) ||
             !fullPath.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
+                PathRules.Comparison))
         {
             throw new InvalidDataException(relativePath);
         }
@@ -116,7 +117,7 @@ internal static class SaveFileCollector
             {
                 if (File.GetAttributes(item).HasFlag(FileAttributes.ReparsePoint))
                     throw new InvalidDataException(item);
-                if (string.Equals(item, root, StringComparison.OrdinalIgnoreCase)) break;
+                if (string.Equals(item, root, PathRules.Comparison)) break;
             }
             return new[] { fullPath };
         }

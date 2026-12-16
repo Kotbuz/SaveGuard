@@ -1,80 +1,81 @@
 name: Release
 
-# Запускается при пуше тега вида v1.0.0 — собирает установщик (Velopack)
-# и публикует GitHub Release со всеми файлами (Setup.exe, Portable.zip, nupkg,
-# RELEASES, *.json) — из которых приложение берёт обновления.
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
-
-      - name: Установить Velopack CLI
-        run: dotnet tool install -g vpk
-
-      - name: Определить версию из тега
-        id: version
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: dotnet test SaveGuard.sln -c Release
+      - run: dotnet tool install -g vpk --version 1.2.161
+      - name: Package Windows x64
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
-          $version = $tag.TrimStart('v')
-          "value=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "Версия: $version"
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a stable version tag' }
+          ./tools/pack-release.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: artifacts/releases/*
+          if-no-files-found: error
 
-      - name: Публикация приложения
-        run: >
-          dotnet publish src/SaveGuard.App/SaveGuard.App.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=false -p:DebugType=none
-          -p:Version=${{ steps.version.outputs.value }}
-          -o artifacts/publish
-
-      - name: Сборка релиза (Velopack)
-        shell: pwsh
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Linux test and packaging tools
         run: |
-          vpk pack `
-            --packId SaveGuard `
-            --packVersion ${{ steps.version.outputs.value }} `
-            --packDir artifacts/publish `
-            --mainExe SaveGuard.App.exe `
-            --outputDir artifacts/releases `
-            --channel win `
-            --runtime win-x64 `
-            --packTitle "SaveGuard" `
-            --packAuthors "Kotbuz" `
-            --icon src/SaveGuard.App/saveguard.ico
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth squashfs-tools libx11-6 libice6 libsm6 libfontconfig1 fonts-dejavu-core
+      - run: xvfb-run -a dotnet run --project tests/SaveGuard.Linux.Smoke -c Release
+      - run: bash packaging/linux/build-appimage.sh
+      - name: Check AppImage
+        run: |
+          cd artifacts/linux
+          sha256sum -c SaveGuard-linux-x86_64.AppImage.sha256
+          ./SaveGuard-linux-x86_64.AppImage --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/SaveGuard.Avalonia
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: artifacts/linux/*.AppImage*
+          if-no-files-found: error
 
-      - name: Публикация GitHub Release
-        shell: pwsh
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish both platforms together
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $version = "${{ steps.version.outputs.value }}"
-          $tag = "${{ github.ref_name }}"
-
-          # Все файлы из artifacts/releases прикладываем к релизу.
-          $files = Get-ChildItem artifacts/releases | ForEach-Object { $_.FullName }
-
-          $releaseArgs = @($tag, '--title', "SaveGuard $version", '--latest')
-          if (Test-Path RELEASE_NOTES.md) {
-            $releaseArgs += @('--notes-file', 'RELEASE_NOTES.md')
-          } else {
-            $releaseArgs += @('--notes', "SaveGuard $version")
-          }
-
-          gh release create @releaseArgs @files
+          cd packages
+          test -s SaveGuard-win-Setup.exe
+          test -s SaveGuard-win-Portable.zip
+          test -s "SaveGuard-${GITHUB_REF_NAME#v}-full.nupkg"
+          test -s releases.win.json
+          sha256sum -c SaveGuard-linux-x86_64.AppImage.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "SaveGuard ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE_NOTES.md ./*

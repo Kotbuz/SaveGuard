@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -59,9 +60,9 @@ public partial class MainWindow : Window
             });
             _session.Error += message => Dispatcher.UIThread.Post(() => ReportError(message));
             _legacyCheck.Tick += CheckLegacy;
-            InitializeWindows();
+            InitializeDesktop();
             Opened += (_, _) => Dispatcher.UIThread.Post(PrepareEditor, DispatcherPriority.ApplicationIdle);
-            if (_session.Settings.StartInTray) ShowActivated = false;
+            if (OperatingSystem.IsWindows() && _session.Settings.StartInTray) ShowActivated = false;
             Closed += (_, _) =>
             {
                 _closed = true;
@@ -136,7 +137,7 @@ public partial class MainWindow : Window
             if (!opensEditor)
             {
                 await Task.Run(_session.Verify);
-                if (_closed || !_legacyCheck.IsEnabled) return;
+                if (_closed || LegacyConflict) return;
             }
             await action();
             if (Status.Text == Get("Busy")) Status.Text = Get("Ready");
@@ -150,7 +151,7 @@ public partial class MainWindow : Window
         finally
         {
             _busy = false;
-            Workspace.IsEnabled = _legacyCheck.IsEnabled;
+            Workspace.IsEnabled = !LegacyConflict;
         }
     }
 
@@ -214,7 +215,7 @@ public partial class MainWindow : Window
     private Task ApplySettings(AppSettings settings) => Run(async () =>
     {
         var next = settings.WithGames(_session.Settings.Games);
-        if (!string.Equals(next.BackupRootFolder, _session.Settings.BackupRootFolder, StringComparison.OrdinalIgnoreCase) &&
+        if (!string.Equals(next.BackupRootFolder, _session.Settings.BackupRootFolder, PathRules.Comparison) &&
             !await PromptWindow.Ask(this, "GroupStorage", string.Format(Get("NewLocation"), next.BackupRootFolder), "ApplySettings")) return;
         next.MainWindow = _session.Settings.MainWindow;
         var previous = _session.Settings.QuickBackupHotkey;
@@ -369,7 +370,7 @@ public partial class MainWindow : Window
     {
         // Only construct the controls. Applying a profile and touching files are separate actions.
         if (_closed || _busy || _editorOpened || _preparedEditor != null || !IsVisible ||
-            WindowState == WindowState.Minimized || !_legacyCheck.IsEnabled) return;
+            WindowState == WindowState.Minimized || LegacyConflict) return;
         _preparedEditor = new GameEditorWindow(_session);
         _preparedEditor.Measure(new Size(_preparedEditor.Width, _preparedEditor.Height));
     }
@@ -381,7 +382,7 @@ public partial class MainWindow : Window
         _preparedEditor = null;
         editor.LoadProfile(original);
         var game = await editor.ShowDialog<GameProfile?>(this);
-        if (game == null || !_legacyCheck.IsEnabled) return;
+        if (game == null || LegacyConflict) return;
         Workspace.IsEnabled = false;
         var games = _session.Settings.Games.ToList();
         if (original == null) games.Add(game);
@@ -405,8 +406,14 @@ public partial class MainWindow : Window
         if (sender is not Button { DataContext: GameProfile game }) return;
         if (_session.Running != null) throw new InvalidOperationException(Get("AlreadyRunning"));
         Games.SelectedItem = game;
+        if (OperatingSystem.IsLinux() && !game.LaunchViaSteam && string.IsNullOrWhiteSpace(game.ExecutablePath))
+        {
+            await PromptWindow.Info(this, "Play", Get("FolderOnly"));
+            return;
+        }
         await Task.Run(() => _session.Launcher.Start(game));
-        Status.Text = string.Format(Get("GameStartedStatus"), game.Name);
+        Status.Text = string.Format(Get(OperatingSystem.IsLinux() && game.LaunchViaSteam
+            ? "SteamPending" : "GameStartedStatus"), game.Name);
     });
 
     private async void Stop(object? sender, RoutedEventArgs e) => await Run(async () =>

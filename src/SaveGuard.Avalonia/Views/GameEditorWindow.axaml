@@ -40,6 +40,7 @@
                                 <Button Content="{DynamicResource L.Browse}" Click="BrowseExe"/>
                             </StackPanel>
                         </Grid>
+                        <TextBlock IsVisible="{OnPlatform Default=False, Linux=True}" TextWrapping="Wrap" Classes="muted" Text="{DynamicResource L.FolderOnly}"/>
                         <CheckBox x:Name="ViaSteam" Content="{DynamicResource L.LaunchViaSteam}"/>
                         <Grid ColumnDefinitions="144,*,Auto" ColumnSpacing="8">
                             <TextBlock Classes="label" Text="{DynamicResource L.SteamAppId}"/>

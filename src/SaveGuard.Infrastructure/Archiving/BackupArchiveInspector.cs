@@ -14,11 +14,11 @@ public sealed class BackupArchiveInspector : IBackupArchiveInspector
             .Where(entry => !string.IsNullOrEmpty(entry.Name))
             .Select(entry => new BackupArchiveFile
             {
-                RelativePath = entry.FullName.Replace('\\', '/'),
+                RelativePath = entry.FullName.Replace(Path.DirectorySeparatorChar, '/'),
                 SizeBytes = entry.Length,
                 LastWriteUtc = entry.LastWriteTime.UtcDateTime,
             })
-            .OrderBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(file => file.RelativePath, Core.PathRules.Comparer)
             .ToList();
     }
 

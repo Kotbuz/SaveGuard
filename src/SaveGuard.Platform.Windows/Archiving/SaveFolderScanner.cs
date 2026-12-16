@@ -25,7 +25,7 @@ public sealed class SaveFolderScanner : ISaveFolderScanner
         _standardRoots = standardRoots;
     }
 
-    public IReadOnlyList<string> FindCandidates(string gameName, string gameFolder)
+    public IReadOnlyList<string> FindCandidates(string gameName, string gameFolder, string? steamAppId = null)
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var normalizedGameName = Normalize(gameName);

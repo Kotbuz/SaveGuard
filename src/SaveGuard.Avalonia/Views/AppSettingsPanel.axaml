@@ -25,10 +25,10 @@
                 <Border Classes="panel">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="heading" Text="{DynamicResource L.Settings}" Margin="0,0,0,4"/>
-                        <CheckBox x:Name="AutoStart" Content="{DynamicResource L.StartWithWindows}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
-                        <TextBlock Classes="hint" Text="{DynamicResource L.StartupHint}"/>
-                        <CheckBox Content="{DynamicResource L.MinimizeToTray}" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
-                        <CheckBox Content="{DynamicResource L.StartInTray}" IsChecked="{Binding StartInTray, Mode=TwoWay}"/>
+                        <CheckBox IsVisible="{OnPlatform Default=False, Windows=True}" x:Name="AutoStart" Content="{DynamicResource L.StartWithWindows}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
+                        <TextBlock IsVisible="{OnPlatform Default=False, Windows=True}" Classes="hint" Text="{DynamicResource L.StartupHint}"/>
+                        <CheckBox IsVisible="{OnPlatform Default=False, Windows=True}" Content="{DynamicResource L.MinimizeToTray}" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
+                        <CheckBox IsVisible="{OnPlatform Default=False, Windows=True}" Content="{DynamicResource L.StartInTray}" IsChecked="{Binding StartInTray, Mode=TwoWay}"/>
                         <CheckBox Content="{DynamicResource L.WatchModeLabel}" IsChecked="{Binding WatchModeEnabled, Mode=TwoWay}"/>
                     </StackPanel>
                 </Border>
@@ -71,7 +71,7 @@
                         </Grid>
                     </StackPanel>
                 </Border>
-                <Border Classes="panel">
+                <Border Classes="panel" IsVisible="{OnPlatform Default=False, Windows=True}">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="heading" Text="{DynamicResource L.GroupNotifications}" Margin="0,0,0,4"/>
                         <CheckBox Content="{DynamicResource L.NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}" x:Name="Notifications"/>
@@ -94,11 +94,11 @@
                             <TextBlock Text="{DynamicResource L.CurrentVersion}"/>
                             <TextBlock x:Name="VersionText" FontWeight="SemiBold"/>
                         </StackPanel>
-                        <CheckBox x:Name="CheckOnStartup" Content="{DynamicResource L.CheckUpdatesStartup}" IsChecked="{Binding CheckUpdatesOnStartup, Mode=TwoWay}"/>
-                        <Button x:Name="CheckUpdatesButton" Content="{DynamicResource L.CheckUpdates}" Click="CheckUpdates"/>
+                        <CheckBox IsVisible="{OnPlatform Default=False, Windows=True}" x:Name="CheckOnStartup" Content="{DynamicResource L.CheckUpdatesStartup}" IsChecked="{Binding CheckUpdatesOnStartup, Mode=TwoWay}"/>
+                        <Button IsVisible="{OnPlatform Default=False, Windows=True}" x:Name="CheckUpdatesButton" Content="{DynamicResource L.CheckUpdates}" Click="CheckUpdates"/>
                     </StackPanel>
                 </Border>
-                <Border Classes="panel">
+                <Border Classes="panel" IsVisible="{OnPlatform Default=False, Windows=True}">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="heading" Text="{DynamicResource L.GroupHotkey}" Margin="0,0,0,4"/>
                         <StackPanel Orientation="Horizontal" Spacing="6">

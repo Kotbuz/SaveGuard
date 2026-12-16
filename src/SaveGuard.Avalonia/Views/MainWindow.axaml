@@ -41,7 +41,7 @@
                                                       Data="M 9,6 L 20,13 L 9,20 Z"/>
                                             </Canvas>
                                         </Button>
-                                        <Button Grid.Column="2" Classes="icon" Click="Stop" Background="{DynamicResource Danger}" ToolTip.Tip="{DynamicResource L.Stop}">
+                                        <Button Grid.Column="2" IsVisible="{OnPlatform Default=False, Windows=True}" Classes="icon" Click="Stop" Background="{DynamicResource Danger}" ToolTip.Tip="{DynamicResource L.Stop}">
                                             <Path Stroke="White" StrokeThickness="2" StrokeLineCap="Round" Stretch="Uniform" Width="13" Height="13"
                                                   Data="M 1,1 L 12,12 M 1,12 L 12,1"/>
                                         </Button>

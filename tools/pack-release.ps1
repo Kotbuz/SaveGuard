@@ -5,7 +5,7 @@
 #   - SaveGuard-win-Portable.zip (portable)
 #   - *.nupkg, RELEASES, *.json  (files used for auto-update)
 #
-# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 1.1.2
+# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 2.0.0
 
 param(
     [Parameter(Mandatory = $true)]
@@ -15,29 +15,34 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$publishDir = Join-Path $root "artifacts/publish"
 $releasesDir = Join-Path $root "artifacts/releases"
 
 Write-Host "Building SaveGuard $Version (win-x64)..." -ForegroundColor Cyan
 
 # 1. Publish. For correct delta updates Velopack publishes a normal folder
 #    (not single-file).
-Remove-Item $publishDir -Recurse -Force -ErrorAction SilentlyContinue
-dotnet publish "$root/src/SaveGuard.App/SaveGuard.App.csproj" `
+$projectVersion = ([xml](Get-Content -Raw (Join-Path $root "Directory.Build.props"))).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+if ($Version -ne $projectVersion) { throw "Version $Version does not match Directory.Build.props" }
+$publishDir = Join-Path $root ("obj/pack-" + [guid]::NewGuid().ToString("N"))
+dotnet publish "$root/src/SaveGuard.Avalonia/SaveGuard.Avalonia.csproj" `
     -c Release `
     -r win-x64 `
     --self-contained true `
+    -p:StableWindowsRelease=true `
     -p:PublishSingleFile=false `
     -p:DebugType=none `
     -o $publishDir
 
 if ($LASTEXITCODE -ne 0) { throw "Publish failed." }
+if (!(Test-Path "$publishDir/SaveGuard.App.exe") -or !(Test-Path "$publishDir/SaveGuard.Avalonia.dll")) {
+    throw "Windows entry point missing."
+}
 
 # 2. Pack with Velopack CLI (vpk).
 $vpk = Join-Path $env:USERPROFILE ".dotnet/tools/vpk.exe"
 if (!(Test-Path $vpk)) {
     Write-Host "Installing Velopack CLI..." -ForegroundColor Yellow
-    dotnet tool install -g vpk | Out-Null
+    dotnet tool install -g vpk --version 1.2.161 | Out-Null
 }
 
 & $vpk pack `

@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using SaveGuard.Core.Models;
 
 namespace SaveGuard.Infrastructure.Config;
@@ -93,7 +94,7 @@ public sealed class ProfileStore : IDisposable
             Verify();
             Validate(next);
             if (map.Values.Distinct().Count() != map.Count ||
-                !string.Equals(next.BackupRootFolder, Paths.BackupsFolder, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(next.BackupRootFolder, Paths.BackupsFolder, PathRules.Comparison))
                 throw new InvalidDataException(package);
 
             // Validate every incoming ZIP on the same volume before touching live archives.

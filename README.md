@@ -13,13 +13,15 @@
 
 ## English
 
-**SaveGuard** is a Windows application that automatically creates backup copies of game saves.
+**Linux x64 support is experimental.** See [the Linux guide](packaging/linux/README.md) for setup, test coverage and limitations.
+
+**SaveGuard** is a desktop application for Windows and Linux that automatically creates backup copies of game saves.
 
 Some games do not provide built-in backups or keep only a single save file. A corrupt or overwritten save can then mean losing hours of progress. SaveGuard runs alongside your game, copies the configured save files at a safe interval, keeps a restore history, and lets you recover a previous state in a few clicks.
 
-> SaveGuard is a Windows desktop application built with C#, .NET 8, and WPF.
+> SaveGuard is built with C#, .NET 10 and Avalonia.
 >
-> Current release: **1.1.2**.
+> Current release: **2.0.0**.
 
 ### What you can do
 
@@ -61,9 +63,9 @@ Before restoration, SaveGuard creates a backup of the current save state. It the
 
 ### Requirements
 
-- Windows 10 or Windows 11, 64-bit
+- Windows 10 or Windows 11 x64, or Linux x64 with X11 or XWayland
 - No separate .NET installation is required for published builds
-- The WPF app targets .NET 8. Building the entire solution on this branch requires the .NET 10 SDK.
+- Development requires the .NET 10 SDK. Windows tests also require .NET 8.
 
 ### Installation
 
@@ -72,11 +74,13 @@ Download one of the release packages from [GitHub Releases](https://github.com/K
 - **`SaveGuard-win-Setup.exe`** - recommended installer. It creates Start menu and desktop shortcuts and can update the app automatically.
 - **`SaveGuard-win-Portable.zip`** - extract the archive and run `SaveGuard.App.exe`.
 
-The installer does not require administrator privileges.
+- **`SaveGuard-linux-x86_64.AppImage`** — experimental Linux build. [Launch instructions](packaging/linux/README.md). Keep the window open for automatic backups.
+
+The Windows installer does not require administrator privileges.
 
 ### Data and privacy
 
-SaveGuard stores its local data in:
+Linux uses `$XDG_DATA_HOME/SaveGuard` or `~/.local/share/SaveGuard`. Windows stores data in the following folder.
 
 ```text
 %AppData%\SaveGuard\
@@ -96,13 +100,13 @@ under `%AppData%\SaveGuard\`.
 ### Development
 
 Exit SaveGuard 1.1.2 from the tray first. Avalonia uses the same profiles and archives.
-For the Avalonia preview, select `SaveGuard.Avalonia` as the startup project in your IDE.
+Select `SaveGuard.Avalonia` as the startup project in your IDE.
 See [MIGRATION.md](MIGRATION.md) for the migration plan and test scope.
 
 Run the application:
 
 ```powers
-dotnet run --project .\src\SaveGuard.App\
+dotnet run --project .\src\SaveGuard.Avalonia\
 ```
 
 Build a self-contained single-file executable:
@@ -114,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Build the installer and portable package:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.2
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.0.0
 ```
 
 The release script publishes the app, packages it with Velopack, and writes output to `artifacts\releases\`.
@@ -122,11 +126,11 @@ The release script publishes the app, packages it with Velopack, and writes outp
 Publish a GitHub release by pushing a version tag:
 
 ```powers
-git tag v1.1.2
-git push origin v1.1.2
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
-The GitHub Actions workflow in `.github/workflows/release.yml` builds and publishes the installer, portable archive, and update package.
+The GitHub Actions workflow in `.github/workflows/release.yml` builds and publishes the installer, portable archive, Windows update package and Linux AppImage.
 
 ### Tests
 
@@ -138,7 +142,10 @@ dotnet test SaveGuard.sln
 
 ```text
 src/
-├─ SaveGuard.App/          # WPF views and MVVM view models
+├─ SaveGuard.Avalonia/     # Shared interface
+├─ SaveGuard.Platform.Windows/
+├─ SaveGuard.Platform.Linux/
+├─ SaveGuard.App/          # Legacy WPF client
 ├─ SaveGuard.Core/         # Models and application interfaces
 └─ SaveGuard.Infrastructure/
                            # Steam discovery, configuration, archiving, and OS integration
@@ -152,13 +159,15 @@ tools/
 
 ## Русский
 
-**SaveGuard** — приложение для Windows, которое автоматически создаёт резервные копии сохранений игр.
+**Поддержка Linux x64 экспериментальная.** Запуск AppImage, сборка и ограничения описаны в [инструкции для Linux](packaging/linux/README.md).
+
+**SaveGuard** — приложение для Windows и Linux, которое автоматически создаёт резервные копии сохранений игр.
 
 Некоторые игры не умеют делать резервные копии самостоятельно или хранят только одно сохранение. Повреждённый или случайно перезаписанный файл может стоить часам игрового прогресса. SaveGuard работает вместе с игрой, копирует выбранные сохранения по заданному интервалу, хранит историю копий и позволяет вернуть прежнее состояние в несколько кликов.
 
-> SaveGuard — настольное приложение для Windows, написанное на C#, .NET 8 и WPF.
+> SaveGuard — настольное приложение на C#, .NET 10 и Avalonia.
 >
-> Текущий релиз: **1.1.2**.
+> Текущий релиз: **2.0.0**.
 
 ### Возможности
 
@@ -202,9 +211,9 @@ tools/
 
 ### Требования
 
-- Windows 10 или Windows 11, 64-битная версия
+- Windows 10 или Windows 11 x64, либо Linux x64 с X11 или XWayland
 - Для готовой сборки отдельная установка .NET не нужна
-- Приложение WPF использует .NET 8. Для сборки всего решения в этой ветке нужен .NET 10 SDK.
+- Для сборки нужен .NET 10 SDK. Для тестов Windows также требуется .NET 8.
 
 ### Установка
 
@@ -213,7 +222,9 @@ tools/
 - **`SaveGuard-win-Setup.exe`** — рекомендуемый установщик. Создаёт ярлыки в меню «Пуск» и на рабочем столе, поддерживает автоматические обновления.
 - **`SaveGuard-win-Portable.zip`** — распакуйте архив и запустите `SaveGuard.App.exe`.
 
-Установщик не требует прав администратора.
+- **`SaveGuard-linux-x86_64.AppImage`** — экспериментальная сборка для Linux. [Как запустить](packaging/linux/README.md). Для автобэкапов оставляйте окно открытым.
+
+Установщик Windows не требует прав администратора.
 
 ### Данные и конфиденциальность
 
@@ -237,13 +248,13 @@ SaveGuard хранит данные локально в папке:
 ### Разработка
 
 Сначала завершите SaveGuard 1.1.2 через трей. Avalonia использует те же профили и архивы.
-Для проверки Avalonia выберите в IDE запускаемый проект `SaveGuard.Avalonia`.
+Выберите в IDE запускаемый проект `SaveGuard.Avalonia`.
 План переноса и границы тестирования описаны в [MIGRATION.md](MIGRATION.md).
 
 Запуск приложения:
 
 ```powers
-dotnet run --project .\src\SaveGuard.App\
+dotnet run --project .\src\SaveGuard.Avalonia\
 ```
 
 Сборка отдельного самодостаточного exe-файла:
@@ -255,7 +266,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Сборка установщика и портативного пакета:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.2
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.0.0
 ```
 
 Скрипт публикует приложение, упаковывает его через Velopack и сохраняет результаты в `artifacts\releases\`.
@@ -263,11 +274,11 @@ powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 1.1.2
 Публикация релиза на GitHub через тег версии:
 
 ```powers
-git tag v1.1.2
-git push origin v1.1.2
+git tag v2.0.0
+git push origin v2.0.0
 ```
 
-GitHub Actions из `.github/workflows/release.yml` соберёт и опубликует установщик, портативный архив и пакет обновления.
+GitHub Actions из `.github/workflows/release.yml` соберёт и опубликует установщик, портативный архив, пакет обновления Windows и AppImage для Linux.
 
 ### Тесты
 
@@ -279,7 +290,10 @@ dotnet test SaveGuard.sln
 
 ```text
 src/
-├─ SaveGuard.App/          # Окна WPF и ViewModel
+├─ SaveGuard.Avalonia/     # Общий интерфейс
+├─ SaveGuard.Platform.Windows/
+├─ SaveGuard.Platform.Linux/
+├─ SaveGuard.App/          # Предыдущий клиент WPF
 ├─ SaveGuard.Core/         # Модели и интерфейсы приложения
 └─ SaveGuard.Infrastructure/
                            # Steam, конфигурация, архивы и интеграция с ОС

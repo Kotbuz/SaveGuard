@@ -16,7 +16,7 @@ public partial class MainWindow
     private bool _exit;
     private GameProfile? _lastRunning;
 
-    private void InitializeWindows()
+    private void InitializeDesktop()
     {
         RestoreBounds();
         Opened += OnFirstOpen;
@@ -24,7 +24,7 @@ public partial class MainWindow
         SizeChanged += (_, _) => CaptureBounds();
         PropertyChanged += (_, e) =>
         {
-            if (e.Property != WindowStateProperty || _shell == null) return;
+            if (e.Property != WindowStateProperty) return;
             if (WindowState == WindowState.Minimized && CanHide)
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -36,12 +36,14 @@ public partial class MainWindow
         Closing += OnClosingWindow;
     }
 
+    private bool LegacyConflict => OperatingSystem.IsWindows() && !_legacyCheck.IsEnabled;
+
     private bool CanHide => !_exit && _legacyCheck.IsEnabled && _session.Settings.MinimizeToTray && _shell?.Visible == true;
 
     private void OnFirstOpen(object? sender, EventArgs e)
     {
         Opened -= OnFirstOpen;
-        _legacyCheck.Start();
+        if (OperatingSystem.IsWindows()) _legacyCheck.Start();
         _session.Watch();
         CaptureBounds();
         if (!OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { } native) return;
@@ -112,7 +114,7 @@ public partial class MainWindow
 
     private void HideToTray()
     {
-        if (_closed || !_legacyCheck.IsEnabled || _shell?.Visible != true || OwnedWindows.Count != 0) return;
+        if (_closed || LegacyConflict || _shell?.Visible != true || OwnedWindows.Count != 0) return;
         Hide();
         if (!_busy) SaveBounds();
     }
@@ -167,7 +169,7 @@ public partial class MainWindow
     private void SaveBounds()
     {
         CaptureBounds();
-        if (_placement == null || _placement == _session.Settings.MainWindow || !_legacyCheck.IsEnabled) return;
+        if (_placement == null || _placement == _session.Settings.MainWindow || LegacyConflict) return;
         try { _session.SavePlacement(_placement); }
         catch (Exception ex) { ReportError(ex.Message); }
     }
@@ -188,6 +190,8 @@ public partial class MainWindow
     {
         if (_closed) return;
         UpdateGame();
+        if (OperatingSystem.IsLinux())
+            Status.Text = current == null ? Get("Ready") : string.Format(Get("GameStartedStatus"), current.Name);
         var game = current ?? _lastRunning;
         _lastRunning = current;
         if (!IsActive && game != null && _session.Settings.NotifyGameLifecycle)

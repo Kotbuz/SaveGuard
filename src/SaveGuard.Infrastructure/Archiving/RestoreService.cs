@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using System.IO.Compression;
 using Microsoft.Extensions.Logging;
 using SaveGuard.Core.Abstractions;
@@ -54,7 +55,7 @@ public sealed class RestoreService : IRestoreService
             if (Directory.GetParent(root) is null ||
                 (replaceFolder && (game.SelectionMode != SaveSelectionMode.WholeFolder ||
                     Path.GetFullPath(entry.ArchivePath).StartsWith(root + Path.DirectorySeparatorChar,
-                        StringComparison.OrdinalIgnoreCase))))
+                        PathRules.Comparison))))
                 throw new InvalidOperationException(root);
 
             EnsureNoLinks(root);
@@ -140,7 +141,7 @@ public sealed class RestoreService : IRestoreService
 
             // Защита от path traversal: нормализуем и проверяем, что путь внутри tempDir.
             var destinationPath = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
-            if (entry.FullName.Contains(':') || !destinationPath.StartsWith(Path.GetFullPath(tempDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            if ((OperatingSystem.IsWindows() && entry.FullName.Contains(':')) || !destinationPath.StartsWith(Path.GetFullPath(tempDir) + Path.DirectorySeparatorChar, PathRules.Comparison))
             {
                 throw new InvalidOperationException(
                     $"Архив содержит недопустимый путь: {entry.FullName}");

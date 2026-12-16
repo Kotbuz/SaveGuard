@@ -58,7 +58,7 @@ public sealed class BackupService : IBackupService
         {
             var files = SaveFileCollector.CollectFiles(game)
                 .Select(path => Path.GetFullPath(path))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .ToHashSet(PathRules.Comparer);
             foreach (var target in replacementPaths)
             {
                 try

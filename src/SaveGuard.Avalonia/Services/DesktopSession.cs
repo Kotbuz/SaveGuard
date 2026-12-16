@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using Microsoft.Extensions.DependencyInjection;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Core.Models;
@@ -5,6 +6,7 @@ using SaveGuard.Infrastructure;
 using SaveGuard.Infrastructure.Archiving;
 using SaveGuard.Infrastructure.Config;
 using SaveGuard.Platform.Windows;
+using SaveGuard.Platform.Linux;
 
 namespace SaveGuard.Desktop.Services;
 
@@ -36,15 +38,17 @@ internal sealed class DesktopSession : IDisposable
 
     public DesktopSession(AppPaths paths)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows x64");
         // The installed WPF client only uses the default profile. Isolated test profiles have their own lease.
-        var shared = string.Equals(Path.GetFullPath(paths.RootFolder), new AppPaths().RootFolder,
-            StringComparison.OrdinalIgnoreCase);
+        var shared = OperatingSystem.IsWindows() && string.Equals(Path.GetFullPath(paths.RootFolder), new AppPaths().RootFolder,
+            PathRules.Comparison);
         _store = new ProfileStore(paths, watchLegacy: shared);
         try
         {
             var services = new ServiceCollection();
-            services.AddLogging().AddInfrastructure().AddWindowsServices();
+            services.AddLogging().AddInfrastructure();
+            if (OperatingSystem.IsWindows()) services.AddWindowsServices();
+            else if (OperatingSystem.IsLinux()) services.AddLinuxServices();
+            else throw new PlatformNotSupportedException();
             services.AddSingleton<IAppPaths>(paths);
             _services = services.BuildServiceProvider();
             Backups = _services.GetRequiredService<IBackupService>();
@@ -59,10 +63,12 @@ internal sealed class DesktopSession : IDisposable
             Launcher = _services.GetRequiredService<IGameLauncher>();
             _watcher = _services.GetRequiredService<IProcessWatcher>();
             _scheduler = _services.GetRequiredService<IBackupScheduler>();
-            Launcher.GameStarted += Started;
-            Launcher.GameStopped += Stopped;
-            _watcher.GameProcessDetected += Started;
-            _watcher.GameProcessExited += Stopped;
+            if (OperatingSystem.IsLinux() && Launcher is LinuxSessions linux)
+                linux.LaunchTimedOut += name => Error?.Invoke(string.Format(Strings.Get("SteamTimeout"), name));
+            Launcher.GameStarted += (_, game) => Started(game, observed: false);
+            Launcher.GameStopped += (_, game) => Stopped(game, observed: false);
+            _watcher.GameProcessDetected += (_, game) => Started(game, observed: true);
+            _watcher.GameProcessExited += (_, game) => Stopped(game, observed: true);
             _scheduler.BackupCreated += (_, entry) => Created?.Invoke(entry);
             _scheduler.BackupRejected += (_, message) => Error?.Invoke(message);
         }
@@ -93,9 +99,9 @@ internal sealed class DesktopSession : IDisposable
         string archives = Path.TrimEndingDirectorySeparator(Path.GetFullPath(archiveRoot)) + Path.DirectorySeparatorChar;
         string data = Path.TrimEndingDirectorySeparator(_store.Paths.RootFolder) + Path.DirectorySeparatorChar;
         if (Directory.GetParent(Path.GetFullPath(game.SaveFolder)) == null ||
-            saves.StartsWith(archives, StringComparison.OrdinalIgnoreCase) ||
-            archives.StartsWith(saves, StringComparison.OrdinalIgnoreCase) ||
-            data.StartsWith(saves, StringComparison.OrdinalIgnoreCase))
+            saves.StartsWith(archives, PathRules.Comparison) ||
+            archives.StartsWith(saves, PathRules.Comparison) ||
+            data.StartsWith(saves, PathRules.Comparison))
             throw new InvalidDataException(Strings.Get("PathConflict"));
     }
 
@@ -120,7 +126,7 @@ internal sealed class DesktopSession : IDisposable
         var target = Path.GetFullPath(path);
         if (!string.Equals(Path.GetExtension(target), ".zip", StringComparison.OrdinalIgnoreCase) ||
             target.StartsWith(Path.TrimEndingDirectorySeparator(Settings.BackupRootFolder) + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
+                PathRules.Comparison))
             throw new InvalidDataException(Strings.Get("ExportLocation"));
         Transfer.Export(target, Settings.Games);
     }
@@ -159,12 +165,12 @@ internal sealed class DesktopSession : IDisposable
         Watch();
     }
 
-    private void Started(object? sender, GameProfile game)
+    private void Started(GameProfile game, bool observed)
     {
         lock (_sync)
         {
             if (_disposed || _closing.IsCancellationRequested || _running != null) return;
-            if (sender == _watcher && !Settings.WatchModeEnabled) return;
+            if (observed && !Settings.WatchModeEnabled) return;
             _running = game;
             if (game.Enabled)
             {
@@ -179,12 +185,12 @@ internal sealed class DesktopSession : IDisposable
         RunningChanged?.Invoke();
     }
 
-    private void Stopped(object? sender, GameProfile game)
+    private void Stopped(GameProfile game, bool observed)
     {
         lock (_sync)
         {
             if (_disposed || _running?.Id != game.Id) return;
-            if (sender == _watcher && Launcher.RunningGame?.Id == game.Id) return;
+            if (observed && Launcher.RunningGame?.Id == game.Id) return;
             var active = _scheduler.IsActive;
             _scheduler.Stop();
             _running = null;

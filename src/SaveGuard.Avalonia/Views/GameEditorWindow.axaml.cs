@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -135,7 +136,7 @@ public partial class GameEditorWindow : Window
         if (path == null) return;
         var root = Saves.Text;
         if (string.IsNullOrWhiteSpace(root) ||
-            !path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            !path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, PathRules.Comparison))
             Saves.Text = Path.GetDirectoryName(path);
         SingleFile.Text = Path.GetRelativePath(Saves.Text!, path);
     });
@@ -144,7 +145,8 @@ public partial class GameEditorWindow : Window
     {
         var name = GameName.Text ?? "";
         var folder = Folder.Text ?? "";
-        var candidates = await Task.Run(() => _session.Saves.FindCandidates(name, folder));
+        var appId = SteamId.Text?.Trim();
+        var candidates = await Task.Run(() => _session.Saves.FindCandidates(name, folder, appId));
         if (_lifetime.IsCancellationRequested) return;
         if (candidates.Count == 0) Message.Text = Get("SaveFolderCandidateNone");
         else if (await PromptWindow.Pick(this, "SaveFolderCandidateTitle", candidates.ToArray()) is { } path)
@@ -156,6 +158,7 @@ public partial class GameEditorWindow : Window
     private async Task FindExecutables(bool choose)
     {
         _exe?.Cancel();
+        if (!choose && OperatingSystem.IsLinux() && ViaSteam.IsChecked == true) return;
         var folder = Folder.Text;
         if (string.IsNullOrWhiteSpace(folder)) return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -246,7 +249,11 @@ public partial class GameEditorWindow : Window
     private string? ValidationError()
     {
         if (string.IsNullOrWhiteSpace(GameName.Text)) return "ErrNameRequired";
-        if (string.IsNullOrWhiteSpace(Executable.Text)) return "ErrExeRequired";
+        if (OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(Executable.Text)) return "ErrExeRequired";
+        if (OperatingSystem.IsLinux() && ViaSteam.IsChecked == true &&
+            (!uint.TryParse(SteamId.Text?.Trim(), out var id) || id == 0 ||
+             !SteamId.Text!.Trim().All(char.IsAsciiDigit) || !Path.IsPathFullyQualified(Folder.Text ?? "")))
+            return "SteamRequired";
         if (ViaSteam.IsChecked == true && string.IsNullOrWhiteSpace(SteamId.Text)) return "ErrSteamIdRequired";
         if (string.IsNullOrWhiteSpace(Saves.Text)) return "ErrSaveFolderRequired";
         if (Selection == SaveSelectionMode.Filter && string.IsNullOrWhiteSpace(Include.Text)) return "ErrFilterRequired";
@@ -284,7 +291,7 @@ public partial class GameEditorWindow : Window
             Id = _original.Id,
             Name = GameName.Text!.Trim(),
             GameFolder = Folder.Text?.Trim() ?? "",
-            ExecutablePath = Executable.Text!.Trim(),
+            ExecutablePath = Executable.Text?.Trim() ?? "",
             LaunchArguments = _original.LaunchArguments,
             LaunchViaSteam = ViaSteam.IsChecked == true,
             SteamAppId = SteamId.Text?.Trim(),

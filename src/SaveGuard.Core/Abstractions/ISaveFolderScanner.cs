@@ -4,5 +4,5 @@ namespace SaveGuard.Core.Abstractions;
 public interface ISaveFolderScanner
 {
     /// <summary>Возвращает найденные кандидаты по имени игры и папке установки.</summary>
-    IReadOnlyList<string> FindCandidates(string gameName, string gameFolder);
+    IReadOnlyList<string> FindCandidates(string gameName, string gameFolder, string? steamAppId = null);
 }

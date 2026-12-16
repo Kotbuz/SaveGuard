@@ -7,7 +7,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        if (OperatingSystem.IsWindows()) Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

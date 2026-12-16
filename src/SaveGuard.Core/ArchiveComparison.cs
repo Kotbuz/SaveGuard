@@ -10,7 +10,7 @@ public static class ArchiveComparison
     {
         var oldFiles = Index(previous);
         var newFiles = Index(current);
-        var paths = oldFiles.Keys.Union(newFiles.Keys, StringComparer.OrdinalIgnoreCase);
+        var paths = oldFiles.Keys.Union(newFiles.Keys, PathRules.Comparer);
 
         return paths
             .Select(path =>
@@ -33,14 +33,14 @@ public static class ArchiveComparison
                     CurrentSizeBytes = hasNew ? newFile!.SizeBytes : null,
                 };
             })
-            .OrderBy(change => change.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(change => change.RelativePath, PathRules.Comparer)
             .ToList();
     }
 
     private static Dictionary<string, BackupArchiveFile> Index(
         IReadOnlyList<BackupArchiveFile> files)
     {
-        var result = new Dictionary<string, BackupArchiveFile>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, BackupArchiveFile>(PathRules.Comparer);
         foreach (var file in files)
         {
             if (!result.TryAdd(file.RelativePath, file))

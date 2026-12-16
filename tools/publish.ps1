@@ -1,5 +1,5 @@
 # Сборка SaveGuard в один self-contained exe (win-x64).
-# Результат: src/SaveGuard.App/bin/Release/net8.0-windows/win-x64/publish/SaveGuard.App.exe
+# Результат: src/SaveGuard.Avalonia/bin/Release/net10.0/win-x64/publish/SaveGuard.Avalonia.exe
 #
 # Запуск: powershell -ExecutionPolicy Bypass -File tools/publish.ps1
 
@@ -8,7 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 
 Write-Host "Публикация SaveGuard (Release, win-x64, single-file)..." -ForegroundColor Cyan
 
-dotnet publish "$root/src/SaveGuard.App/SaveGuard.App.csproj" `
+dotnet publish "$root/src/SaveGuard.Avalonia/SaveGuard.Avalonia.csproj" `
     -c Release `
     -r win-x64 `
     --self-contained true `
@@ -22,8 +22,8 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$publishDir = Join-Path $root "src/SaveGuard.App/bin/Release/net8.0-windows10.0.17763.0/win-x64/publish"
-$exe = Join-Path $publishDir "SaveGuard.App.exe"
+$publishDir = Join-Path $root "src/SaveGuard.Avalonia/bin/Release/net10.0/win-x64/publish"
+$exe = Join-Path $publishDir "SaveGuard.Avalonia.exe"
 
 Write-Host ""
 Write-Host "Готово:" -ForegroundColor Green

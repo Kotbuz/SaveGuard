@@ -13,14 +13,18 @@ internal static class Strings
         ["PreRestore"] = ("До отката", "Pre-restore"),
         ["AddFirst"] = ("Добавьте игру, чтобы начать.", "Add a game to get started."),
         ["Last"] = ("Последняя копия", "Last backup"),
-        ["StartupHint"] = ("Изменение этой настройки затронет и версию 1.1.2. При включении Windows будет запускать текущий файл приложения.", "Changing this setting also affects version 1.1.2. Enabling it makes Windows start the current executable."),
+        ["FolderOnly"] = ("Для ручных копий достаточно названия и папки сохранений. Для автобэкапов укажите исполняемый файл или выберите игру в Steam.", "For manual backups, enter a name and a save folder. For automatic backups, choose an executable or a Steam game."),
+        ["SteamRequired"] = ("Укажите числовой Steam AppID и папку установленной игры.", "Enter a numeric Steam AppID and the game installation folder."),
+        ["SteamPending"] = ("Ожидание запуска в Steam — {0}", "Waiting for Steam to start {0}"),
+        ["SteamTimeout"] = ("Не удалось обнаружить процесс игры «{0}». Проверьте запуск в Steam и путь к игре.", "Could not detect {0}. Check Steam and the installation path."),
+        ["StartupHint"] = ("При включении Windows будет запускать текущий файл приложения.", "Windows will launch this executable at sign-in."),
         ["TrayOpen"] = ("Открыть SaveGuard", "Open SaveGuard"),
         ["TrayExit"] = ("Выход", "Exit"),
         ["TrayUnavailable"] = ("Значок в трее недоступен. Окно останется открытым.", "Tray icon unavailable. The window will stay open."),
-        ["UpdatePreview"] = ("Тестовая сборка не подключена к стабильным релизам. Для проверки нужен пакет Velopack с локальными обновлениями.", "This preview is isolated from stable releases. Checking requires a Velopack package with local updates."),
+        ["UpdatePreview"] = ("Проверка обновлений доступна в пакетах Windows с поддержкой Velopack.", "Update checks are available in Velopack packages for Windows."),
         ["InstallUpdate"] = ("Установить", "Install"),
         ["Live"] = ("Локальные данные", "Local data"),
-        ["LiveHint"] = ("Общие профили и архивы SaveGuard 1.1.2", "Shared SaveGuard 1.1.2 profiles and backups"),
+        ["LiveHint"] = ("Профили и архивы на этом компьютере", "Profiles and backups on this computer"),
         ["Error"] = ("Ошибка", "Error"),
         ["Busy"] = ("Выполняется операция…", "Working…"),
         ["ExportLocation"] = ("Выберите файл .zip вне папки резервных копий.", "Choose a .zip file outside the backup folder."),
@@ -41,6 +45,12 @@ internal static class Strings
 
     public static string Get(string key)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            if (key == "LiveHint") return English ? "Local Linux profiles and backups" : "Локальные профили и архивы Linux";
+            if (key == "NoExe") return English ? "No native executables found" : "Исполняемые файлы Linux не найдены";
+            if (key == "RefreshExe") return English ? "Find native executables" : "Найти исполняемые файлы Linux";
+        }
         if (Preview.TryGetValue(key, out var item)) return English ? item.En : item.Ru;
         return (English ? LocalizationStrings.En : LocalizationStrings.Ru)[key];
     }

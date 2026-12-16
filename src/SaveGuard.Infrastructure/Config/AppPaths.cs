@@ -1,3 +1,4 @@
+using SaveGuard.Core;
 using SaveGuard.Core.Abstractions;
 
 namespace SaveGuard.Infrastructure.Config;
@@ -7,11 +8,19 @@ namespace SaveGuard.Infrastructure.Config;
 /// </summary>
 public sealed class AppPaths : IAppPaths
 {
+    private static string GetLinuxDataRoot()
+    {
+        var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (!string.IsNullOrWhiteSpace(data) && Path.IsPathFullyQualified(data)) return data;
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+    }
+
     private const string AppFolderName = "SaveGuard";
 
     public AppPaths()
         : this(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            OperatingSystem.IsLinux() ? GetLinuxDataRoot() :
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             AppFolderName))
     {
     }
@@ -62,7 +71,7 @@ public sealed class AppPaths : IAppPaths
             }
         }
 
-        if (string.Equals(resolved, BackupsFolder, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(resolved, BackupsFolder, PathRules.Comparison))
         {
             EnsureCreated();
             return true;
@@ -167,7 +176,7 @@ public sealed class AppPaths : IAppPaths
     {
         var leftFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(left));
         var rightFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(right));
-        return string.Equals(leftFull, rightFull, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(leftFull, rightFull, PathRules.Comparison);
     }
 
     private static bool IsPathInside(string path, string parent)
@@ -175,7 +184,7 @@ public sealed class AppPaths : IAppPaths
         var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var fullParent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent));
         return fullPath.StartsWith(fullParent + Path.DirectorySeparatorChar,
-            StringComparison.OrdinalIgnoreCase);
+            PathRules.Comparison);
     }
 
     private static void MoveDirectoryContents(string source, string destination)
