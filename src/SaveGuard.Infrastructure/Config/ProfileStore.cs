@@ -6,6 +6,7 @@ namespace SaveGuard.Infrastructure.Config;
 public sealed class ProfileStore : IDisposable
 {
     private readonly DataDirectoryLease _lease;
+    private readonly object _configGate = new();
     private readonly JsonConfigStore _config;
     public AppPaths Paths { get; }
     public AppSettings Settings { get; private set; }
@@ -53,6 +54,20 @@ public sealed class ProfileStore : IDisposable
 
     public void Verify() => _lease.Verify();
 
+    // A window move never needs the archive lock or access to the backup volume.
+    public void SavePlacement(WindowPlacement placement)
+    {
+        lock (_configGate)
+        {
+            Verify();
+            if (Settings.MainWindow == placement) return;
+            var next = Settings.WithGames(Settings.Games);
+            next.MainWindow = placement;
+            _config.WriteConfig(next);
+            Settings = next;
+        }
+    }
+
     public void Save(AppSettings next)
     {
         lock (Archiving.BackupService.ArchiveGate)
@@ -60,8 +75,14 @@ public sealed class ProfileStore : IDisposable
             Verify();
             Validate(next);
             next.BackupRootFolder = Path.TrimEndingDirectorySeparator(next.BackupRootFolder);
-            Paths.ChangeBackupLocation(next.BackupRootFolder, () => _config.Save(next));
-            Settings = next;
+            Paths.ChangeBackupLocation(next.BackupRootFolder, () =>
+            {
+                lock (_configGate)
+                {
+                    _config.Save(next);
+                    Settings = next;
+                }
+            });
         }
     }
 

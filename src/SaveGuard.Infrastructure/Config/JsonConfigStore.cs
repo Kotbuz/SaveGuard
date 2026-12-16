@@ -59,7 +59,11 @@ public sealed class JsonConfigStore : IConfigStore
     public void Save(AppSettings settings)
     {
         _paths.EnsureCreated();
+        WriteConfig(settings);
+    }
 
+    internal void WriteConfig(AppSettings settings)
+    {
         var json = JsonSerializer.Serialize(settings, SerializerOptions);
         var tempPath = _paths.ConfigFilePath + ".tmp";
 

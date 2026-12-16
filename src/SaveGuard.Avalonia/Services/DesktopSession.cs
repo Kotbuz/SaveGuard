@@ -133,12 +133,7 @@ internal sealed class DesktopSession : IDisposable
         Watch();
     }
 
-    public void SavePlacement(WindowPlacement placement)
-    {
-        var next = Settings.WithGames(Settings.Games);
-        next.MainWindow = placement;
-        _store.Save(next);
-    }
+    public void SavePlacement(WindowPlacement placement) => _store.SavePlacement(placement);
 
     public void Save(AppSettings next)
     {

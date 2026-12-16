@@ -18,6 +18,8 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
 
     private Timer? _timer;
     private bool _enabled;
+    private bool _polling;
+    private bool _disposed;
     private Dictionary<string, GameProfile> _watchedGames = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, GameProfile> _detected = new(StringComparer.OrdinalIgnoreCase);
 
@@ -44,15 +46,21 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
     {
         lock (_sync)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             // Ключ наблюдения — имя исполняемого файла без расширения.
             _watchedGames = games
                 .Where(g => !string.IsNullOrWhiteSpace(g.ExecutablePath))
                 .GroupBy(g => Path.GetFileNameWithoutExtension(g.ExecutablePath), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(grp => grp.Key, grp => grp.First(), StringComparer.OrdinalIgnoreCase);
 
+            foreach (var (name, previous) in _detected.ToArray())
+            {
+                if (!_watchedGames.TryGetValue(name, out var game) || game.Id != previous.Id)
+                    _detected.Remove(name);
+            }
             _enabled = enabled;
 
-            if (enabled)
+            if (enabled && _watchedGames.Count != 0)
             {
                 _timer ??= new Timer(OnPoll, null, TimeSpan.Zero, PollInterval);
                 _logger.LogInformation("Режим наблюдения включён, игр под наблюдением: {Count}", _watchedGames.Count);
@@ -70,34 +78,49 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
     private void OnPoll(object? state)
     {
         Dictionary<string, GameProfile> watched;
-        bool enabled;
-
         lock (_sync)
         {
+            if (!_enabled || _polling || _watchedGames.Count == 0) return;
+            _polling = true;
             watched = _watchedGames;
-            enabled = _enabled;
         }
 
-        if (!enabled || watched.Count == 0)
+        try
         {
-            return;
-        }
-
-        foreach (var (processName, game) in watched)
-        {
-            bool isRunning;
+            HashSet<string> running;
             try
             {
-                var processes = Process.GetProcessesByName(processName);
-                isRunning = processes.Length > 0;
-                foreach (var process in processes) process.Dispose();
+                running = Snapshot();
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                continue;
+                // A failed poll must not signal that every game exited.
+                _logger.LogWarning(ex, "Не удалось получить список процессов");
+                return;
             }
 
-            HandleState(processName, game, isRunning);
+            foreach (var (name, game) in watched)
+                HandleState(name, game, running.Contains(name));
+        }
+        finally
+        {
+            lock (_sync) _polling = false;
+        }
+    }
+
+    private static HashSet<string> Snapshot()
+    {
+        var processes = Process.GetProcesses();
+        try
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var process in processes)
+                names.Add(process.ProcessName);
+            return names;
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
         }
     }
 
@@ -139,8 +162,11 @@ public sealed class ProcessWatcher : IProcessWatcher, IDisposable
     {
         lock (_sync)
         {
+            _disposed = true;
+            _enabled = false;
             _timer?.Dispose();
             _timer = null;
+            _detected.Clear();
         }
     }
 }

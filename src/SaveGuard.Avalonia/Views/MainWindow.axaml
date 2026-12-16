@@ -130,9 +130,7 @@
                                 </Border>
                             </Grid>
                         </TabItem>
-                        <TabItem Header="{DynamicResource L.TabTransferSettings}">
-                            <views:AppSettingsPanel x:Name="SettingsPanel"/>
-                        </TabItem>
+                        <TabItem x:Name="SettingsTab" Header="{DynamicResource L.TabTransferSettings}"/>
                     </TabControl>
                 </Border>
             </Grid>

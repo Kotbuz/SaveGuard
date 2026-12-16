@@ -12,7 +12,7 @@ public partial class GameEditorWindow : Window
     private static readonly SaveSelectionMode[] Modes =
         [SaveSelectionMode.LatestFile, SaveSelectionMode.SingleFile, SaveSelectionMode.Filter, SaveSelectionMode.WholeFolder];
     private readonly DesktopSession _session = null!;
-    private readonly GameProfile _original = new();
+    private GameProfile _original = null!;
     private readonly CancellationTokenSource _lifetime = new();
     private IReadOnlyList<SteamGame> _library = [];
     private CancellationTokenSource? _files;
@@ -27,9 +27,14 @@ public partial class GameEditorWindow : Window
 
     public GameEditorWindow() => InitializeComponent();
 
-    internal GameEditorWindow(DesktopSession session, GameProfile? profile) : this()
+    internal GameEditorWindow(DesktopSession session) : this()
     {
         _session = session;
+        Closed += (_, _) => _lifetime.Cancel();
+    }
+
+    internal void LoadProfile(GameProfile? profile)
+    {
         Title = Get(profile == null ? "WindowAddGame" : "WindowSettings");
         _original = profile ?? new GameProfile();
         _needsPreview = profile == null;
@@ -55,7 +60,6 @@ public partial class GameEditorWindow : Window
             _lastFolder = Folder.Text;
             _ = FindExecutables(false);
         };
-        Closed += (_, _) => _lifetime.Cancel();
         _ready = true;
     }
 

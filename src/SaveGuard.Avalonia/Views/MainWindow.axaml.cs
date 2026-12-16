@@ -19,7 +19,11 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _legacyCheck = new() { Interval = TimeSpan.FromSeconds(2) };
     private GameProfile? Selected => Games.SelectedItem as GameProfile;
     private BackupRow? Backup => History.SelectedItem as BackupRow;
-    private int _historyRequest;
+    private CancellationTokenSource? _historyRequest;
+    private GameEditorWindow? _preparedEditor;
+    private bool _editorOpened;
+    private bool _checkingLegacy;
+    private bool _changingGames;
     private bool _busy;
     private bool _closed;
 
@@ -31,9 +35,10 @@ public partial class MainWindow : Window
         _session = new DesktopSession(paths);
         try
         {
-            SettingsPanel.Applied += ApplySettings;
-            SettingsPanel.ExportRequested += Export;
-            SettingsPanel.ImportRequested += Import;
+            Tabs.SelectionChanged += (_, _) =>
+            {
+                if (Tabs.SelectedItem == SettingsTab) EnsureSettingsPanel();
+            };
             KeyDown += OnWindowKey;
             ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
             _session.RunningChanged += () =>
@@ -41,12 +46,6 @@ public partial class MainWindow : Window
                 var game = _session.Running;
                 Dispatcher.UIThread.Post(() => RunningChanged(game));
             };
-            SettingsPanel.TestRequested += () =>
-            {
-                if (_shell?.Notify(Get("TestNotificationTitle"), Get("TestNotificationMessage")) != true)
-                    Status.Text = Get("TrayUnavailable");
-            };
-            SettingsPanel.CheckRequested += CheckUpdates;
             _session.Created += entry => Dispatcher.UIThread.Post(() =>
             {
                 if (_closed) return;
@@ -61,10 +60,13 @@ public partial class MainWindow : Window
             _session.Error += message => Dispatcher.UIThread.Post(() => ReportError(message));
             _legacyCheck.Tick += CheckLegacy;
             InitializeWindows();
+            Opened += (_, _) => Dispatcher.UIThread.Post(PrepareEditor, DispatcherPriority.ApplicationIdle);
             if (_session.Settings.StartInTray) ShowActivated = false;
             Closed += (_, _) =>
             {
                 _closed = true;
+                _historyRequest?.Cancel();
+                _preparedEditor?.Close();
                 _legacyCheck.Stop();
                 _shell?.Dispose();
                 _session.Dispose();
@@ -79,11 +81,39 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CheckLegacy(object? sender, EventArgs e)
+    private AppSettingsPanel? _settingsPanel;
+    private ThemeVariant? _themeOverride;
+    private bool? _localeOverride;
+
+    private AppSettingsPanel EnsureSettingsPanel()
     {
-        try { _session.Verify(); }
+        if (_settingsPanel != null) return _settingsPanel;
+        var panel = new AppSettingsPanel();
+        panel.LoadSettings(_session.Settings);
+        if (_themeOverride != null) panel.SetTheme(_themeOverride);
+        if (_localeOverride is { } english) panel.SetLocale(english);
+        panel.Applied += ApplySettings;
+        panel.ExportRequested += Export;
+        panel.ImportRequested += Import;
+        panel.TestRequested += () =>
+        {
+            if (_shell?.Notify(Get("TestNotificationTitle"), Get("TestNotificationMessage")) != true)
+                Status.Text = Get("TrayUnavailable");
+        };
+        panel.CheckRequested += CheckUpdates;
+        _settingsPanel = panel;
+        SettingsTab.Content = panel;
+        return panel;
+    }
+
+    private async void CheckLegacy(object? sender, EventArgs e)
+    {
+        if (_closed || _checkingLegacy) return;
+        _checkingLegacy = true;
+        try { await Task.Run(_session.Verify); }
         catch (Exception ex)
         {
+            if (_closed) return;
             _legacyCheck.Stop();
             Workspace.IsEnabled = false;
             Status.Text = ex.Message;
@@ -91,17 +121,23 @@ public partial class MainWindow : Window
             _session.Suspend();
             ShowFromTray();
         }
+        finally { _checkingLegacy = false; }
     }
 
-    private async Task Run(Func<Task> action)
+    private async Task Run(Func<Task> action, bool opensEditor = false)
     {
         if (_busy || _closed || !Workspace.IsEnabled) return;
         _busy = true;
-        Workspace.IsEnabled = false;
+        // The modal editor already disables its owner. No data is written until Save verifies the lease.
+        if (!opensEditor) Workspace.IsEnabled = false;
         Status.Text = Get("Busy");
         try
         {
-            _session.Verify();
+            if (!opensEditor)
+            {
+                await Task.Run(_session.Verify);
+                if (_closed || !_legacyCheck.IsEnabled) return;
+            }
             await action();
             if (Status.Text == Get("Busy")) Status.Text = Get("Ready");
         }
@@ -122,7 +158,7 @@ public partial class MainWindow : Window
     {
         if (e.Key != Key.S || e.KeyModifiers != KeyModifiers.Control || Tabs.SelectedIndex != 1 || _busy) return;
         e.Handled = true;
-        await SettingsPanel.SaveSettingsAsync();
+        await EnsureSettingsPanel().SaveSettingsAsync();
     }
 
     private void UpdateThemeIcon()
@@ -138,13 +174,15 @@ public partial class MainWindow : Window
     {
         var next = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
         Application.Current!.RequestedThemeVariant = next;
-        SettingsPanel.SetTheme(next);
+        _themeOverride = next;
+        _settingsPanel?.SetTheme(next);
     }
 
     private void ToggleLanguage(object? sender, RoutedEventArgs e)
     {
         ChangeLanguage(!Strings.English);
-        SettingsPanel.SetLocale(Strings.English);
+        _localeOverride = Strings.English;
+        _settingsPanel?.SetLocale(Strings.English);
         UpdateGame();
         RefreshHistory();
     }
@@ -168,7 +206,9 @@ public partial class MainWindow : Window
             _ => ThemeVariant.Default
         };
         ChangeLanguage(AppSettingsPanel.IsEnglish(settings.Language));
-        SettingsPanel.LoadSettings(settings);
+        _themeOverride = null;
+        _localeOverride = null;
+        _settingsPanel?.LoadSettings(settings);
     }
 
     private Task ApplySettings(AppSettings settings) => Run(async () =>
@@ -236,8 +276,13 @@ public partial class MainWindow : Window
     private void SetGames(Guid? id)
     {
         var games = _session.Settings.Games;
-        Games.ItemsSource = games;
-        Games.SelectedItem = games.FirstOrDefault(g => g.Id == id) ?? games.FirstOrDefault();
+        _changingGames = true;
+        try
+        {
+            Games.ItemsSource = games;
+            Games.SelectedItem = games.FirstOrDefault(g => g.Id == id) ?? games.FirstOrDefault();
+        }
+        finally { _changingGames = false; }
         if (Selected != null) Games.ScrollIntoView(Selected);
         UpdateGame();
         RefreshHistory();
@@ -245,6 +290,7 @@ public partial class MainWindow : Window
 
     private void SelectGame(object? sender, SelectionChangedEventArgs e)
     {
+        if (_changingGames) return;
         UpdateGame();
         RefreshHistory();
     }
@@ -268,7 +314,9 @@ public partial class MainWindow : Window
 
     private async void RefreshHistory(string? preferredPath = null)
     {
-        var request = ++_historyRequest;
+        _historyRequest?.Cancel();
+        _historyRequest = null;
+        if (_closed) return;
         var game = Selected;
         preferredPath ??= Backup?.Entry.ArchivePath;
         History.ItemsSource = null;
@@ -277,10 +325,14 @@ public partial class MainWindow : Window
         LastAction.Text = "";
         EmptyHistory.IsVisible = game == null;
         if (game == null) return;
+        using var request = new CancellationTokenSource();
+        _historyRequest = request;
+        var token = request.Token;
         try
         {
-            var rows = await Task.Run(() => _session.History.GetHistory(game).Select(b => new BackupRow(b)).ToArray());
-            if (_closed || request != _historyRequest) return;
+            var rows = await Task.Run(() => _session.History.GetHistory(game, token)
+                .Select(b => new BackupRow(b)).ToArray(), token);
+            if (token.IsCancellationRequested) return;
             History.ItemsSource = rows;
             History.SelectedItem = rows.FirstOrDefault(r => r.Entry.ArchivePath == preferredPath) ?? rows.FirstOrDefault();
             EmptyHistory.IsVisible = rows.Length == 0;
@@ -291,7 +343,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            if (!_closed && request == _historyRequest) Status.Text = ex.Message;
+            if (!token.IsCancellationRequested) ReportError(ex.Message);
+        }
+        finally
+        {
+            if (_historyRequest == request) _historyRequest = null;
         }
     }
 
@@ -309,17 +365,31 @@ public partial class MainWindow : Window
     private async void AddGame(object? sender, RoutedEventArgs e) => await ShowEditor(null);
     private async void EditGame(object? sender, RoutedEventArgs e) => await ShowEditor(Selected);
 
+    private void PrepareEditor()
+    {
+        // Only construct the controls. Applying a profile and touching files are separate actions.
+        if (_closed || _busy || _editorOpened || _preparedEditor != null || !IsVisible ||
+            WindowState == WindowState.Minimized || !_legacyCheck.IsEnabled) return;
+        _preparedEditor = new GameEditorWindow(_session);
+        _preparedEditor.Measure(new Size(_preparedEditor.Width, _preparedEditor.Height));
+    }
+
     private Task ShowEditor(GameProfile? original) => Run(async () =>
     {
-        var game = await new GameEditorWindow(_session, original).ShowDialog<GameProfile?>(this);
-        if (game == null) return;
+        _editorOpened = true;
+        var editor = _preparedEditor ?? new GameEditorWindow(_session);
+        _preparedEditor = null;
+        editor.LoadProfile(original);
+        var game = await editor.ShowDialog<GameProfile?>(this);
+        if (game == null || !_legacyCheck.IsEnabled) return;
+        Workspace.IsEnabled = false;
         var games = _session.Settings.Games.ToList();
         if (original == null) games.Add(game);
         else games[games.IndexOf(original)] = game;
         await Task.Run(() => _session.Save(_session.Settings.WithGames(games)));
         SetGames(game.Id);
         Status.Text = Get("SettingsSaved");
-    });
+    }, opensEditor: true);
 
     private async void RemoveGame(object? sender, RoutedEventArgs e) => await Run(async () =>
     {

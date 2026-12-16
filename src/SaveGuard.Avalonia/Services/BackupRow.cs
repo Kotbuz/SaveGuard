@@ -12,9 +12,12 @@ public sealed record BackupRow(BackupEntry Entry)
     public string File => Path.GetFileName(Entry.ArchivePath);
     public string Label => $"{Timestamp} · {Type}";
 
+    private static readonly string[] EnglishUnits = ["B", "KB", "MB", "GB", "TB"];
+    private static readonly string[] RussianUnits = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+
     public static string Format(long bytes)
     {
-        string[] units = Strings.English ? ["B", "KB", "MB", "GB", "TB"] : ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+        string[] units = Strings.English ? EnglishUnits : RussianUnits;
         double value = bytes;
         int i = 0;
         while (value >= 1024 && i < units.Length - 1) { value /= 1024; i++; }

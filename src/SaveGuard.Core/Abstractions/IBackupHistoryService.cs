@@ -11,7 +11,8 @@ public interface IBackupHistoryService
     /// Возвращает список бэкапов игры, отсортированный от новых к старым.
     /// </summary>
     /// <param name="game">Профиль игры.</param>
-    IReadOnlyList<BackupEntry> GetHistory(GameProfile game);
+    /// <param name="cancellationToken">Отмена при переключении игры.</param>
+    IReadOnlyList<BackupEntry> GetHistory(GameProfile game, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Удаляет указанный архив бэкапа.

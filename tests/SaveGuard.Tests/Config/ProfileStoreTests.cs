@@ -100,5 +100,23 @@ public sealed class ProfileStoreTests : IDisposable
         Assert.Equal(!fail, File.Exists(Paths.ConfigFilePath));
     }
 
+    [Fact]
+    public void SavePlacement_DoesNotAccessOfflineBackupLocation()
+    {
+        var path = Path.Combine(_root, "unavailable");
+        Paths.EnsureCreated();
+        File.WriteAllText(path, "not a directory");
+        new JsonConfigStore(Paths).Save(new AppSettings { BackupRootFolder = path, Games = [_game] });
+        var placement = new WindowPlacement(20, 50, 900, 600, true);
+        using (var store = new ProfileStore(Paths, false))
+            store.SavePlacement(placement);
+
+        using var reopened = new ProfileStore(Paths, false);
+        Assert.Equal(placement, reopened.Settings.MainWindow);
+        Assert.Equal(path, reopened.Settings.BackupRootFolder);
+        Assert.Equal(_game.Id, Assert.Single(reopened.Settings.Games).Id);
+        Assert.Equal("not a directory", File.ReadAllText(path));
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

@@ -47,6 +47,7 @@ internal static class Strings
 
     public static void SetLanguage(Application app, bool english)
     {
+        if (English == english && app.Resources.ContainsKey("L.Ready")) return;
         English = english;
         foreach (var key in LocalizationStrings.Ru.Keys.Concat(Preview.Keys))
             app.Resources["L." + key] = Get(key);

@@ -19,64 +19,47 @@ public sealed class BackupHistoryService : IBackupHistoryService
         _logger = logger;
     }
 
-    public IReadOnlyList<BackupEntry> GetHistory(GameProfile game)
+    public IReadOnlyList<BackupEntry> GetHistory(GameProfile game, CancellationToken cancellationToken = default)
     {
-        var gameFolder = _paths.GetGameBackupsFolder(game.Id);
-        if (!Directory.Exists(gameFolder))
-        {
-            return Array.Empty<BackupEntry>();
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
+        var directory = new DirectoryInfo(_paths.GetGameBackupsFolder(game.Id));
         var entries = new List<BackupEntry>();
-
-        IEnumerable<string> files;
         try
         {
-            files = Directory.EnumerateFiles(gameFolder, "*.zip");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Не удалось прочитать историю бэкапов игры {Game}", game.Name);
-            return Array.Empty<BackupEntry>();
-        }
-
-        foreach (var file in files)
-        {
-            var fileName = Path.GetFileName(file);
-
-            if (BackupArchiveNaming.IsQuickArchive(fileName))
+            // Windows supplies size and last-write time in the directory enumeration.
+            foreach (var file in directory.EnumerateFiles("*.zip"))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                var quick = BackupArchiveNaming.IsQuickArchive(file.Name);
+                var reason = BackupReason.Quick;
+                var created = file.LastWriteTimeUtc;
+                if (!quick && !BackupArchiveNaming.TryParseArchiveFileName(file.Name, out created, out reason))
+                    continue;
+
                 entries.Add(new BackupEntry
                 {
                     GameProfileId = game.Id,
-                    ArchivePath = file,
-                    CreatedUtc = File.GetLastWriteTimeUtc(file),
-                    SizeBytes = new FileInfo(file).Length,
-                    Reason = BackupReason.Quick,
-                    IsQuick = true,
+                    ArchivePath = file.FullName,
+                    CreatedUtc = created,
+                    SizeBytes = file.Length,
+                    Reason = reason,
+                    IsQuick = quick
                 });
-                continue;
             }
-
-            if (!BackupArchiveNaming.TryParseArchiveFileName(fileName, out var createdUtc, out var reason))
-            {
-                continue;
-            }
-
-            entries.Add(new BackupEntry
-            {
-                GameProfileId = game.Id,
-                ArchivePath = file,
-                CreatedUtc = createdUtc,
-                SizeBytes = new FileInfo(file).Length,
-                Reason = reason,
-                IsQuick = false,
-            });
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // A new game has no archive directory until its first backup.
+            return Array.Empty<BackupEntry>();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Не удалось прочитать историю бэкапов игры {Game}", game.Name);
+            throw;
         }
 
-        return entries
-            .OrderByDescending(e => e.CreatedUtc)
-            .ToList();
+        cancellationToken.ThrowIfCancellationRequested();
+        return entries.OrderByDescending(e => e.CreatedUtc).ToArray();
     }
 
     public void Delete(BackupEntry entry)
