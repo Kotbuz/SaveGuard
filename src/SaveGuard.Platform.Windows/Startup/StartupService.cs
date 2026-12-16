@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Win32;
 using SaveGuard.Core.Abstractions;
 
@@ -28,59 +27,28 @@ public sealed class StartupService : IStartupService
         }
     }
 
-    public void SetEnabled(bool enabled)
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
-            ?? Registry.CurrentUser.CreateSubKey(RunKeyPath);
+    public void SetEnabled(bool enabled) => Apply(enabled, () => { });
 
+    public static void Apply(bool enabled, Action save)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
+        var previous = key.GetValue(AppName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var kind = previous == null ? RegistryValueKind.None : key.GetValueKind(AppName);
         if (enabled)
         {
-            var exePath = GetExecutablePath();
-            if (string.IsNullOrEmpty(exePath))
-            {
-                throw new InvalidOperationException("Не удалось определить путь к приложению.");
-            }
-
-            key.SetValue(AppName, $"\"{exePath}\"");
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe) || Path.GetFileName(exe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Для автозапуска запустите SaveGuard через исполняемый файл.");
+            key.SetValue(AppName, $"\"{exe}\"");
         }
-        else
+        else key.DeleteValue(AppName, throwOnMissingValue: false);
+
+        try { save(); }
+        catch
         {
-            if (key.GetValue(AppName) is not null)
-            {
-                key.DeleteValue(AppName, throwOnMissingValue: false);
-            }
+            if (previous == null) key.DeleteValue(AppName, throwOnMissingValue: false);
+            else key.SetValue(AppName, previous, kind);
+            throw;
         }
-    }
-
-    private static string? GetExecutablePath()
-    {
-        // В опубликованном single-file приложении — путь к текущему exe.
-        var exePath = Environment.ProcessPath;
-
-        // В режиме разработки (dotnet run) ProcessPath — это dotnet.exe,
-        // поэтому используем основной модуль сборки, если он .exe.
-        if (!string.IsNullOrEmpty(exePath) &&
-            exePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-            !exePath.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-        {
-            return exePath;
-        }
-
-        try
-        {
-            var mainModule = Process.GetCurrentProcess().MainModule?.FileName;
-            if (!string.IsNullOrEmpty(mainModule) &&
-                mainModule.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                !mainModule.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                return mainModule;
-            }
-        }
-        catch (Exception)
-        {
-            // Игнорируем.
-        }
-
-        return exePath;
     }
 }

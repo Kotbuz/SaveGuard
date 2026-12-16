@@ -36,21 +36,37 @@ public partial class MainWindow : Window
             SettingsPanel.ImportRequested += Import;
             KeyDown += OnWindowKey;
             ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
-            _session.RunningChanged += () => Dispatcher.UIThread.Post(UpdateGame);
+            _session.RunningChanged += () =>
+            {
+                var game = _session.Running;
+                Dispatcher.UIThread.Post(() => RunningChanged(game));
+            };
+            SettingsPanel.TestRequested += () =>
+            {
+                if (_shell?.Notify(Get("TestNotificationTitle"), Get("TestNotificationMessage")) != true)
+                    Status.Text = Get("TrayUnavailable");
+            };
+            SettingsPanel.CheckRequested += CheckUpdates;
             _session.Created += entry => Dispatcher.UIThread.Post(() =>
             {
                 if (_closed) return;
                 Status.Text = Get("BackupCreated") + " · " + Path.GetFileName(entry.ArchivePath);
+                if (!IsActive && _session.Settings.NotifyAutoBackup)
+                {
+                    var game = _session.Settings.Games.FirstOrDefault(g => g.Id == entry.GameProfileId);
+                    Notify(Get("AutoBackupNotifyTitle"), $"{game?.Name} · {BackupRow.Format(entry.SizeBytes)}");
+                }
                 if (Selected?.Id == entry.GameProfileId) RefreshHistory();
             });
-            _session.Error += message => Dispatcher.UIThread.Post(() => Status.Text = message);
+            _session.Error += message => Dispatcher.UIThread.Post(() => ReportError(message));
             _legacyCheck.Tick += CheckLegacy;
-            Opened += (_, _) => { _legacyCheck.Start(); _session.Watch(); };
-            Closing += (_, e) => { if (_busy) e.Cancel = true; };
+            InitializeWindows();
+            if (_session.Settings.StartInTray) ShowActivated = false;
             Closed += (_, _) =>
             {
                 _closed = true;
                 _legacyCheck.Stop();
+                _shell?.Dispose();
                 _session.Dispose();
             };
             ApplyAppearance();
@@ -73,6 +89,7 @@ public partial class MainWindow : Window
             Status.Text = ex.Message;
             ToolTip.SetTip(Status, ex.Message);
             _session.Suspend();
+            ShowFromTray();
         }
     }
 
@@ -90,8 +107,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Status.Text = Get("Error");
-            await PromptWindow.Info(this, "Error", ex.Message);
+            ReportError(ex.Message);
+            if (IsVisible && WindowState != WindowState.Minimized)
+                await PromptWindow.Info(this, "Error", ex.Message);
         }
         finally
         {
@@ -134,6 +152,7 @@ public partial class MainWindow : Window
     private void ChangeLanguage(bool english)
     {
         SetLanguage(Application.Current!, english);
+        LocalizeTray();
         Language.Content = english ? "RU" : "EN";
         UpdateThemeIcon();
         Status.Text = Get("Ready");
@@ -157,7 +176,20 @@ public partial class MainWindow : Window
         var next = settings.WithGames(_session.Settings.Games);
         if (!string.Equals(next.BackupRootFolder, _session.Settings.BackupRootFolder, StringComparison.OrdinalIgnoreCase) &&
             !await PromptWindow.Ask(this, "GroupStorage", string.Format(Get("NewLocation"), next.BackupRootFolder), "ApplySettings")) return;
-        await Task.Run(() => _session.Save(next));
+        next.MainWindow = _session.Settings.MainWindow;
+        var previous = _session.Settings.QuickBackupHotkey;
+        var changed = next.QuickBackupHotkey != previous;
+        try
+        {
+            if (changed && !RegisterShortcut(next.QuickBackupHotkey))
+                throw new InvalidOperationException(string.Format(Get("HotkeyUnavailable"), next.QuickBackupHotkey));
+            await Task.Run(() => _session.Save(next));
+        }
+        catch
+        {
+            if (changed) RegisterShortcut(previous);
+            throw;
+        }
         ApplyAppearance();
         UpdateGame();
         RefreshHistory();
@@ -318,12 +350,14 @@ public partial class MainWindow : Window
     private async void MakeBackup(object? sender, RoutedEventArgs e) => await AddBackup(false);
     private async void QuickBackup(object? sender, RoutedEventArgs e) => await AddBackup(true);
 
-    private Task AddBackup(bool quick) => Run(async () =>
+    private Task AddBackup(bool quick, GameProfile? target = null) => Run(async () =>
     {
-        if (Selected is not { } game) return;
+        if ((target ?? Selected) is not { } game) return;
         Status.Text = Get("CreatingBackup");
         var entry = await Task.Run(() => _session.Create(game, quick));
-        RefreshHistory(entry.ArchivePath);
+        if (Selected?.Id == game.Id) RefreshHistory(entry.ArchivePath);
+        if (quick && _session.Settings.NotifyQuickBackup)
+            Notify(Get("QuickBackupNotifyTitle"), $"{game.Name} · {BackupRow.Format(entry.SizeBytes)}");
         Status.Text = Get(quick ? "QuickBackupCreated" : "BackupCreated") + " · " + BackupRow.Format(entry.SizeBytes);
     });
 
@@ -375,5 +409,6 @@ public partial class MainWindow : Window
         RefreshHistory();
         if (!result.Success) throw new InvalidOperationException(result.Message);
         Status.Text = string.Format(Get("RestoreNotification"), row.Timestamp, result.RestoredFileCount);
+        if (_session.Settings.NotifyRestore) Notify(Get("RestoreNotificationTitle"), Status.Text);
     });
 }

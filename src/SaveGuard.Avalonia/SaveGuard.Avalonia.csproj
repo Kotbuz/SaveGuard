@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <DefineConstants Condition="'$(LocalUpdateTest)' == 'true'">$(DefineConstants);LOCAL_UPDATE_TEST</DefineConstants>
+    <ApplicationIcon>../SaveGuard.App/saveguard.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>SaveGuard.Desktop</RootNamespace>
@@ -8,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../SaveGuard.Infrastructure/SaveGuard.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
     <AvaloniaResource Include="../SaveGuard.App/saveguard.ico" Link="Resources/saveguard.ico" />
@@ -16,4 +19,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
   </ItemGroup>
+  <!-- Preserve the entry point referenced by Velopack and existing Windows startup entries. -->
+  <Target Name="KeepWindowsEntryPoint" AfterTargets="Publish" Condition="'$(LocalUpdateTest)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <Copy SourceFiles="$(PublishDir)SaveGuard.Avalonia.exe" DestinationFiles="$(PublishDir)SaveGuard.App.exe" />
+  </Target>
 </Project>

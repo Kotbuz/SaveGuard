@@ -30,6 +30,9 @@ public partial class AppSettingsPanel : UserControl
         LanguagePicker.SelectedIndex = 1;
         VersionText.Text = typeof(App).Assembly.GetName().Version?.ToString(3);
         Shortcut.AddHandler(KeyDownEvent, OnShortcutKey, RoutingStrategies.Tunnel);
+#if !LOCAL_UPDATE_TEST
+        CheckOnStartup.IsEnabled = false;
+#endif
         ShowShortcut();
     }
 
@@ -67,11 +70,10 @@ public partial class AppSettingsPanel : UserControl
         catch (Exception ex) { await PromptWindow.Info(OwnerWindow, "Error", ex.Message); }
     }
 
-    private async void TestNotification(object? sender, RoutedEventArgs e) =>
-        await PromptWindow.Info(OwnerWindow, "TestNotificationTitle", Get("SystemLater"));
-
-    private async void CheckUpdates(object? sender, RoutedEventArgs e) =>
-        await PromptWindow.Info(OwnerWindow, "CheckUpdates", Get("DemoUpdates"));
+    internal event Action? TestRequested;
+    internal event Action? CheckRequested;
+    private void TestNotification(object? sender, RoutedEventArgs e) => TestRequested?.Invoke();
+    private void CheckUpdates(object? sender, RoutedEventArgs e) => CheckRequested?.Invoke();
 
     private void Capture(object? sender, RoutedEventArgs e)
     {
@@ -88,7 +90,16 @@ public partial class AppSettingsPanel : UserControl
         if (e.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or
             Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.None) return;
         if (e.Key != Key.Escape)
-            _draft.QuickBackupHotkey = new KeyGesture(e.Key, e.KeyModifiers).ToString();
+        {
+            // Keep the text readable by the shared 1.1.2 profile parser, including OEM keys.
+            var parts = new List<string>();
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) parts.Add("Ctrl");
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta)) parts.Add("Win");
+            parts.Add(e.Key is >= Key.D0 and <= Key.D9 ? (e.Key - Key.D0).ToString() : e.Key.ToString());
+            _draft.QuickBackupHotkey = string.Join("+", parts);
+        }
         ShowShortcut();
     }
 

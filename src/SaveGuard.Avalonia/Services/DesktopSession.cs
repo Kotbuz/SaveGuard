@@ -37,7 +37,10 @@ internal sealed class DesktopSession : IDisposable
     public DesktopSession(AppPaths paths)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows x64");
-        _store = new ProfileStore(paths);
+        // The installed WPF client only uses the default profile. Isolated test profiles have their own lease.
+        var shared = string.Equals(Path.GetFullPath(paths.RootFolder), new AppPaths().RootFolder,
+            StringComparison.OrdinalIgnoreCase);
+        _store = new ProfileStore(paths, watchLegacy: shared);
         try
         {
             var services = new ServiceCollection();
@@ -130,10 +133,22 @@ internal sealed class DesktopSession : IDisposable
         Watch();
     }
 
+    public void SavePlacement(WindowPlacement placement)
+    {
+        var next = Settings.WithGames(Settings.Games);
+        next.MainWindow = placement;
+        _store.Save(next);
+    }
+
     public void Save(AppSettings next)
     {
         foreach (var game in next.Games) CheckFolders(game, next.BackupRootFolder);
-        _store.Save(next);
+        if (next.StartWithWindows != Settings.StartWithWindows)
+        {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+            Platform.Windows.Startup.StartupService.Apply(next.StartWithWindows, () => _store.Save(next));
+        }
+        else _store.Save(next);
         Backups.Compression = next.Compression;
         if (!next.WatchModeEnabled && Running is { } current && Launcher.RunningGame == null)
         {
