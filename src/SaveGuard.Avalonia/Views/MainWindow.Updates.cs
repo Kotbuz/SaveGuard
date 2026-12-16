@@ -10,12 +10,7 @@ public partial class MainWindow
     private static UpdateManager? CreateUpdater()
     {
         // Only Windows release packages use the public update feed.
-#if LOCAL_UPDATE_TEST
-        var feed = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "feed"));
-        if (!Directory.Exists(feed)) return null;
-        var manager = new UpdateManager(feed);
-        return manager.IsInstalled ? manager : null;
-#elif STABLE_WINDOWS_RELEASE
+#if STABLE_WINDOWS_RELEASE
         var manager = new UpdateManager(new Velopack.Sources.GithubSource(
             "https://github.com/Kotbuz/SaveGuard", accessToken: null, prerelease: false));
         return manager.IsInstalled ? manager : null;

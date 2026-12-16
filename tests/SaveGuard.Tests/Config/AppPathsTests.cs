@@ -15,10 +15,11 @@ public sealed class AppPathsTests : IDisposable
     }
 
     [Fact]
-    public void SetBackupsFolder_MovesExistingArchives()
+    public void Save_MovesExistingArchives()
     {
         var paths = new AppPaths(_tempRoot);
-        paths.EnsureCreated();
+        using var store = new ProfileStore(paths, watchLegacy: false);
+        var next = store.Settings.WithGames([]);
 
         var oldGameFolder = paths.GetGameBackupsFolder(Guid.NewGuid());
         Directory.CreateDirectory(oldGameFolder);
@@ -26,21 +27,28 @@ public sealed class AppPathsTests : IDisposable
         File.WriteAllText(oldArchive, "archive");
 
         var newRoot = Path.Combine(_tempRoot, "new-backups");
-        paths.SetBackupsFolder(newRoot).Should().BeTrue();
+        next.BackupRootFolder = newRoot;
+        var unrelated = Path.Combine(oldGameFolder, "notes.txt");
+        File.WriteAllText(unrelated, "keep");
+        store.Save(next);
 
         var gameId = new DirectoryInfo(oldGameFolder).Name;
         File.Exists(Path.Combine(newRoot, gameId, "backup.zip")).Should().BeTrue();
-        Directory.Exists(oldGameFolder).Should().BeFalse();
+        File.Exists(oldArchive).Should().BeFalse();
+        File.ReadAllText(unrelated).Should().Be("keep");
     }
 
     [Fact]
-    public void SetBackupsFolder_RejectsFolderInsideOldRoot()
+    public void Save_RejectsFolderInsideOldRoot()
     {
         var paths = new AppPaths(_tempRoot);
-        paths.EnsureCreated();
+        using var store = new ProfileStore(paths, watchLegacy: false);
+        var next = store.Settings.WithGames([]);
 
         var insideRoot = Path.Combine(paths.BackupsFolder, "nested");
-        paths.SetBackupsFolder(insideRoot).Should().BeFalse();
+        next.BackupRootFolder = insideRoot;
+        Action save = () => store.Save(next);
+        save.Should().Throw<InvalidOperationException>();
         paths.BackupsFolder.Should().Be(Path.Combine(_tempRoot, "backups"));
     }
 

@@ -76,7 +76,7 @@ internal static class Program
             var second = Path.Combine(saves, "slot.sav");
             File.WriteAllText(first, "one");
             File.WriteAllText(second, "two");
-            new JsonConfigStore(data).Save(new AppSettings { Games = [game], WatchModeEnabled = true });
+            new JsonConfigStore(data).Save(new AppSettings { Games = [game], WatchModeEnabled = true, Language = "ru" });
             var main = new MainWindow(data);
             main.Show();
             var exitCode = 1;
@@ -124,6 +124,11 @@ internal static class Program
                     await Task.Delay(900);
                     Click(editor, "SaveButton");
                     await Wait(() => workspace.IsEnabled && new JsonConfigStore(data).Load().Games.Count == 2, "folder-only profile");
+                    var settingsTab = Find<TabItem>(main, "SettingsTab");
+                    Click(main, "Language");
+                    await Wait(() => Equals(settingsTab.Header, "Transfer & settings"), "English UI");
+                    Click(main, "Language");
+                    await Wait(() => Equals(settingsTab.Header, "Перенос и настройки"), "Russian UI");
                     main.Close();
                     using var reopened = new ProfileStore(new AppPaths(), false);
                     Check(reopened.Settings.Games.Count == 2, "profile reopened");

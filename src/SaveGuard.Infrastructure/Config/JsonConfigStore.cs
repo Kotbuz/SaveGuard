@@ -8,7 +8,7 @@ namespace SaveGuard.Infrastructure.Config;
 /// <summary>
 /// JSON-хранилище настроек приложения.
 /// </summary>
-public sealed class JsonConfigStore : IConfigStore
+public sealed class JsonConfigStore
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {

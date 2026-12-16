@@ -44,68 +44,6 @@ public sealed class AppPaths : IAppPaths
 
     public string ConfigFilePath { get; }
 
-    public bool SetBackupsFolder(string? folder)
-    {
-        lock (Archiving.BackupService.ArchiveGate) return SetBackupsFolderCore(folder);
-    }
-
-    private bool SetBackupsFolderCore(string? folder)
-    {
-        var defaultFolder = Path.Combine(RootFolder, "backups");
-
-        string? resolved;
-        if (string.IsNullOrWhiteSpace(folder))
-        {
-            resolved = defaultFolder;
-        }
-        else
-        {
-            try
-            {
-                resolved = Path.GetFullPath(folder.Trim());
-            }
-            catch
-            {
-                BackupsFolder = defaultFolder;
-                return false;
-            }
-        }
-
-        if (string.Equals(resolved, BackupsFolder, PathRules.Comparison))
-        {
-            EnsureCreated();
-            return true;
-        }
-
-        var oldFolder = BackupsFolder;
-        try
-        {
-            if (IsPathInside(resolved, oldFolder))
-            {
-                throw new InvalidOperationException("Backup folder cannot be inside the current backup folder.");
-            }
-
-            Directory.CreateDirectory(resolved);
-
-            if (Directory.Exists(oldFolder) &&
-                !IsSamePath(oldFolder, resolved) &&
-                !IsPathInside(resolved, oldFolder))
-            {
-                MoveDirectoryContents(oldFolder, resolved);
-            }
-
-            BackupsFolder = resolved;
-            EnsureCreated();
-            return true;
-        }
-        catch
-        {
-            BackupsFolder = defaultFolder;
-            EnsureCreated();
-            return false;
-        }
-    }
-
     internal Action? BeforeAccess { get; set; }
 
     internal void UseExistingBackupsFolder(string? folder)
@@ -185,21 +123,5 @@ public sealed class AppPaths : IAppPaths
         var fullParent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent));
         return fullPath.StartsWith(fullParent + Path.DirectorySeparatorChar,
             PathRules.Comparison);
-    }
-
-    private static void MoveDirectoryContents(string source, string destination)
-    {
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var relative = Path.GetRelativePath(source, file);
-            var target = Path.Combine(destination, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Move(file, target, overwrite: true);
-        }
-
-        if (Directory.Exists(source))
-        {
-            Directory.Delete(source, recursive: true);
-        }
     }
 }

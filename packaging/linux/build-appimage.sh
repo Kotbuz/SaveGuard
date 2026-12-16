@@ -16,7 +16,7 @@ else
         -p:DebugType=none -o "$app/usr/bin"
 fi
 chmod +x "$app/usr/bin/SaveGuard.Avalonia"
-cp "$root/src/SaveGuard.App/Resources/Icons/save-shield-logo.svg" "$app/saveguard.svg"
+cp "$root/src/SaveGuard.Avalonia/Resources/Icons/save-shield-logo.svg" "$app/saveguard.svg"
 ln -s saveguard.svg "$app/.DirIcon"
 cat > "$app/AppRun" <<'EOF'
 #!/bin/sh

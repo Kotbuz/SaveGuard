@@ -42,7 +42,7 @@ public sealed class DataDirectoryLease : IDisposable
             foreach (var process in processes) process.Dispose();
         }
         if (_conflict)
-            throw new InvalidOperationException("Обнаружена версия WPF. Закройте обе версии SaveGuard и запустите только одну.");
+            throw new InvalidOperationException("Обнаружен другой экземпляр SaveGuard. Закройте оба и запустите только один.");
     }
 
     public void Dispose() => _stream.Dispose();

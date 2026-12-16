@@ -30,7 +30,7 @@ public partial class AppSettingsPanel : UserControl
         LanguagePicker.SelectedIndex = 1;
         VersionText.Text = typeof(App).Assembly.GetName().Version?.ToString(3);
         Shortcut.AddHandler(KeyDownEvent, OnShortcutKey, RoutingStrategies.Tunnel);
-#if !LOCAL_UPDATE_TEST && !STABLE_WINDOWS_RELEASE
+#if !STABLE_WINDOWS_RELEASE
         CheckOnStartup.IsEnabled = false;
 #endif
         ShowShortcut();

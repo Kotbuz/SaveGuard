@@ -4,7 +4,7 @@
         xmlns:models="using:SaveGuard.Core.Models"
         xmlns:services="using:SaveGuard.Desktop.Services"
         x:Class="SaveGuard.Desktop.Views.MainWindow"
-        Title="SaveGuard — Avalonia" Width="1060" Height="680" MinWidth="820" MinHeight="520"
+        Title="SaveGuard" Width="1060" Height="680" MinWidth="820" MinHeight="520"
         WindowStartupLocation="CenterScreen">
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource BgWindow}">
         <Border Background="{DynamicResource BgHeader}" Padding="14,10">

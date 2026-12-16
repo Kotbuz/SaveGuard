@@ -1,8 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SaveGuard.Core.Abstractions;
 using SaveGuard.Infrastructure.Archiving;
-using SaveGuard.Infrastructure.Config;
-using SaveGuard.Infrastructure.Localization;
 using SaveGuard.Infrastructure.Processes;
 
 namespace SaveGuard.Infrastructure;
@@ -17,9 +15,6 @@ public static class InfrastructureServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
-        services.AddSingleton<IAppPaths, AppPaths>();
-        services.AddSingleton<IConfigStore, JsonConfigStore>();
-        services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddSingleton<IBackupService, BackupService>();
         services.AddSingleton<IBackupHistoryService, BackupHistoryService>();
         services.AddSingleton<IBackupArchiveInspector, BackupArchiveInspector>();

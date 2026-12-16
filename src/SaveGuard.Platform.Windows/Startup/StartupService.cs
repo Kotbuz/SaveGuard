@@ -1,33 +1,14 @@
 using Microsoft.Win32;
-using SaveGuard.Core.Abstractions;
 
 namespace SaveGuard.Platform.Windows.Startup;
 
 /// <summary>
 /// Управляет автозапуском через ветку реестра HKCU\...\Run.
 /// </summary>
-public sealed class StartupService : IStartupService
+public static class StartupService
 {
     private const string RunKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "SaveGuard";
-
-    public bool IsEnabled
-    {
-        get
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
-                return key?.GetValue(AppName) is string value && !string.IsNullOrWhiteSpace(value);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-    }
-
-    public void SetEnabled(bool enabled) => Apply(enabled, () => { });
 
     public static void Apply(bool enabled, Action save)
     {

@@ -5,7 +5,7 @@
 #   - SaveGuard-win-Portable.zip (portable)
 #   - *.nupkg, RELEASES, *.json  (files used for auto-update)
 #
-# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 2.0.0
+# Usage: powershell -ExecutionPolicy Bypass -File tools/pack-release.ps1 -Version 2.1.0
 
 param(
     [Parameter(Mandatory = $true)]
@@ -55,7 +55,7 @@ if (!(Test-Path $vpk)) {
     --runtime win-x64 `
     --packTitle "SaveGuard" `
     --packAuthors "Kotbuz" `
-    --icon "$root/src/SaveGuard.App/saveguard.ico"
+    --icon "$root/src/SaveGuard.Avalonia/Resources/saveguard.ico"
 
 if ($LASTEXITCODE -ne 0) { throw "Pack failed." }
 

@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <DefineConstants Condition="'$(LocalUpdateTest)' == 'true'">$(DefineConstants);LOCAL_UPDATE_TEST</DefineConstants>
     <DefineConstants Condition="'$(StableWindowsRelease)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">$(DefineConstants);STABLE_WINDOWS_RELEASE</DefineConstants>
-    <ApplicationIcon>../SaveGuard.App/saveguard.ico</ApplicationIcon>
+    <ApplicationIcon>Resources/saveguard.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>SaveGuard.Desktop</RootNamespace>
@@ -14,7 +13,7 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../SaveGuard.Infrastructure/SaveGuard.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
-    <AvaloniaResource Include="../SaveGuard.App/saveguard.ico" Link="Resources/saveguard.ico" />
+    <AvaloniaResource Include="Resources/saveguard.ico" />
     <ProjectReference Include="../SaveGuard.Platform.Linux/SaveGuard.Platform.Linux.csproj" />
     <ProjectReference Include="../SaveGuard.Platform.Windows/SaveGuard.Platform.Windows.csproj" />
     <ProjectReference Include="..\SaveGuard.Core\SaveGuard.Core.csproj" />
@@ -22,7 +21,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
   </ItemGroup>
   <!-- Preserve the entry point referenced by Velopack and existing Windows startup entries. -->
-  <Target Name="KeepWindowsEntryPoint" AfterTargets="Publish" Condition="('$(LocalUpdateTest)' == 'true' or '$(StableWindowsRelease)' == 'true') and '$(RuntimeIdentifier)' == 'win-x64'">
-    <Copy SourceFiles="$(PublishDir)SaveGuard.Avalonia.exe" DestinationFiles="$(PublishDir)SaveGuard.App.exe" />
+  <Target Name="KeepWindowsEntryPoint" AfterTargets="Publish" Condition="'$(StableWindowsRelease)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <Move SourceFiles="$(PublishDir)SaveGuard.Avalonia.exe" DestinationFiles="$(PublishDir)SaveGuard.App.exe" />
   </Target>
 </Project>

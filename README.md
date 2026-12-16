@@ -1,7 +1,7 @@
 # SaveGuard
 
 <p align="center">
-  <img src="src/SaveGuard.App/Resources/Icons/save-shield-logo.svg" alt="SaveGuard logo" width="180">
+  <img src="src/SaveGuard.Avalonia/Resources/Icons/save-shield-logo.svg" alt="SaveGuard logo" width="180">
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ Some games do not provide built-in backups or keep only a single save file. A co
 
 > SaveGuard is built with C#, .NET 10 and Avalonia.
 >
-> Current release: **2.0.0**.
+> Current release: **2.1.0**.
 
 ### What you can do
 
@@ -72,7 +72,7 @@ Before restoration, SaveGuard creates a backup of the current save state. It the
 Download one of the release packages from [GitHub Releases](https://github.com/Kotbuz/SaveGuard/releases):
 
 - **`SaveGuard-win-Setup.exe`** - recommended installer. It creates Start menu and desktop shortcuts and can update the app automatically.
-- **`SaveGuard-win-Portable.zip`** - extract the archive and run `SaveGuard.App.exe`.
+- **`SaveGuard-win-Portable.zip`** - extract the archive and run `SaveGuard.exe`.
 
 - **`SaveGuard-linux-x86_64.AppImage`** — experimental Linux build. [Launch instructions](packaging/linux/README.md). Keep the window open for automatic backups.
 
@@ -99,9 +99,8 @@ under `%AppData%\SaveGuard\`.
 
 ### Development
 
-Exit SaveGuard 1.1.2 from the tray first. Avalonia uses the same profiles and archives.
+Close SaveGuard, including the tray icon, before running a development build. Both use the same profiles and archives.
 Select `SaveGuard.Avalonia` as the startup project in your IDE.
-See [MIGRATION.md](MIGRATION.md) for the migration plan and test scope.
 
 Run the application:
 
@@ -118,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Build the installer and portable package:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.0.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.1.0
 ```
 
 The release script publishes the app, packages it with Velopack, and writes output to `artifacts\releases\`.
@@ -126,8 +125,8 @@ The release script publishes the app, packages it with Velopack, and writes outp
 Publish a GitHub release by pushing a version tag:
 
 ```powers
-git tag v2.0.0
-git push origin v2.0.0
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
 The GitHub Actions workflow in `.github/workflows/release.yml` builds and publishes the installer, portable archive, Windows update package and Linux AppImage.
@@ -145,13 +144,14 @@ src/
 ├─ SaveGuard.Avalonia/     # Shared interface
 ├─ SaveGuard.Platform.Windows/
 ├─ SaveGuard.Platform.Linux/
-├─ SaveGuard.App/          # Legacy WPF client
 ├─ SaveGuard.Core/         # Models and application interfaces
 └─ SaveGuard.Infrastructure/
                            # Steam discovery, configuration, archiving, and OS integration
 tests/
-└─ SaveGuard.Tests/        # Unit tests
+├─ SaveGuard.Tests/        # Unit tests
+└─ SaveGuard.Linux.Smoke/  # Linux UI and backup tests
 tools/
+├─ publish.ps1
 └─ pack-release.ps1        # Installer and update package builder
 ```
 
@@ -167,7 +167,7 @@ tools/
 
 > SaveGuard — настольное приложение на C#, .NET 10 и Avalonia.
 >
-> Текущий релиз: **2.0.0**.
+> Текущий релиз: **2.1.0**.
 
 ### Возможности
 
@@ -220,7 +220,7 @@ tools/
 Скачайте пакет со страницы [GitHub Releases](https://github.com/Kotbuz/SaveGuard/releases):
 
 - **`SaveGuard-win-Setup.exe`** — рекомендуемый установщик. Создаёт ярлыки в меню «Пуск» и на рабочем столе, поддерживает автоматические обновления.
-- **`SaveGuard-win-Portable.zip`** — распакуйте архив и запустите `SaveGuard.App.exe`.
+- **`SaveGuard-win-Portable.zip`** — распакуйте архив и запустите `SaveGuard.exe`.
 
 - **`SaveGuard-linux-x86_64.AppImage`** — экспериментальная сборка для Linux. [Как запустить](packaging/linux/README.md). Для автобэкапов оставляйте окно открытым.
 
@@ -247,9 +247,8 @@ SaveGuard хранит данные локально в папке:
 
 ### Разработка
 
-Сначала завершите SaveGuard 1.1.2 через трей. Avalonia использует те же профили и архивы.
+Перед запуском из исходников закройте SaveGuard, в том числе в трее. Обе сборки используют общие профили и архивы.
 Выберите в IDE запускаемый проект `SaveGuard.Avalonia`.
-План переноса и границы тестирования описаны в [MIGRATION.md](MIGRATION.md).
 
 Запуск приложения:
 
@@ -266,7 +265,7 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 Сборка установщика и портативного пакета:
 
 ```powers
-powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.0.0
+powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.1.0
 ```
 
 Скрипт публикует приложение, упаковывает его через Velopack и сохраняет результаты в `artifacts\releases\`.
@@ -274,8 +273,8 @@ powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1 -Version 2.0.0
 Публикация релиза на GitHub через тег версии:
 
 ```powers
-git tag v2.0.0
-git push origin v2.0.0
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
 GitHub Actions из `.github/workflows/release.yml` соберёт и опубликует установщик, портативный архив, пакет обновления Windows и AppImage для Linux.
@@ -293,13 +292,14 @@ src/
 ├─ SaveGuard.Avalonia/     # Общий интерфейс
 ├─ SaveGuard.Platform.Windows/
 ├─ SaveGuard.Platform.Linux/
-├─ SaveGuard.App/          # Предыдущий клиент WPF
 ├─ SaveGuard.Core/         # Модели и интерфейсы приложения
 └─ SaveGuard.Infrastructure/
                            # Steam, конфигурация, архивы и интеграция с ОС
 tests/
-└─ SaveGuard.Tests/        # Модульные тесты
+├─ SaveGuard.Tests/        # Модульные тесты
+└─ SaveGuard.Linux.Smoke/  # Проверка интерфейса и бэкапов в Linux
 tools/
+├─ publish.ps1
 └─ pack-release.ps1        # Сборка установщика и пакета обновления
 ```
 
